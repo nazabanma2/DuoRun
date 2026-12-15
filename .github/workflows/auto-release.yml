@@ -1,0 +1,114 @@
+name: Auto Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Parse version from core.js
+        id: ver
+        run: |
+          node -e '
+            const fs = require("fs");
+            const content = fs.readFileSync("core.js", "utf8");
+            const match = content.match(/const\s+VERSION\s*=\s*[\x27"]([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)[\x27"]/);
+            if (!match) {
+              console.error("Failed to parse VERSION from core.js");
+              process.exit(1);
+            }
+            const version = match[1];
+            const tag = `v${version}`;
+            const prerelease = version.includes("-") ? "true" : "false";
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\ntag=${tag}\nprerelease=${prerelease}\n`);
+            console.log(`Detected version: ${version} (tag: ${tag}, prerelease: ${prerelease})`);
+          '
+
+      - name: Check if tag or release already exists
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          if git rev-parse "refs/tags/$TAG" >/dev/null 2>&1 || gh release view "$TAG" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Tag or release $TAG already exists; skipping release creation."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "No existing tag or release for $TAG; proceeding to create release."
+          fi
+
+      - name: Extract release notes from CHANGELOG.md
+        id: notes
+        if: steps.check.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const version = process.env.VERSION;
+            let hasNotes = false;
+            if (fs.existsSync("CHANGELOG.md")) {
+              const lines = fs.readFileSync("CHANGELOG.md", "utf8").split(/\r?\n/);
+              const headerPrefix = `## [${version}]`;
+              const startIdx = lines.findIndex((line) => line.trim().startsWith(headerPrefix));
+              if (startIdx !== -1) {
+                const collected = [];
+                for (let i = startIdx + 1; i < lines.length; i++) {
+                  const trimmed = lines[i].trim();
+                  if (trimmed.startsWith("## ") || trimmed === "---") {
+                    break;
+                  }
+                  collected.push(lines[i]);
+                }
+                while (collected.length && collected[0].trim() === "") collected.shift();
+                while (collected.length && collected[collected.length - 1].trim() === "") collected.pop();
+                if (collected.length) {
+                  fs.writeFileSync("/tmp/release-notes.md", collected.join("\n") + "\n", "utf8");
+                  hasNotes = true;
+                }
+              }
+            }
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `has_notes=${hasNotes}\n`);
+            console.log(`Extracted changelog notes: ${hasNotes}`);
+          '
+
+      - name: Create GitHub Release
+        if: steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          PRERELEASE: ${{ steps.ver.outputs.prerelease }}
+          HAS_NOTES: ${{ steps.notes.outputs.has_notes }}
+        run: |
+          args=(release create "$TAG" --title "DuoRun $TAG" --target "$GITHUB_SHA")
+          if [ "$HAS_NOTES" = "true" ]; then
+            args+=(--notes-file /tmp/release-notes.md)
+          else
+            args+=(--generate-notes)
+          fi
+          if [ "$PRERELEASE" = "true" ]; then
+            args+=(--prerelease)
+          fi
+          gh "${args[@]}"

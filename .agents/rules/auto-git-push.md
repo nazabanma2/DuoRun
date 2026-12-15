@@ -13,3 +13,4 @@ trigger: always_on
    - 若存在待提交变更，使用简明规范的 commit message 执行 `git commit -m "<type>: <summary>"`
    - 执行 `git push origin main`（若远端领先，先执行 `git pull --rebase --autostash origin main` 再推送）
 4. **最终汇报**：在向用户回复时，简要说明已提交的 commit 摘要与推送状态。
+5. **发版提示**：当需要发布新版本时，同步更新 `core.js` 中的 `VERSION` 常量以及 `CHANGELOG.md`（按 `## [版本号] - YYYY-MM-DD` 格式）、`README.txt`、`Start.cmd`、`index.html` 中的版本号；推送到 `main` 分支后，GitHub Actions（`.github/workflows/auto-release.yml`）会自动检测新版本号并创建对应的 Tag 与 GitHub Release。
