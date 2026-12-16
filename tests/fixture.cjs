@@ -10,7 +10,7 @@ const role=process.argv[2];
 const trace=e=>fs.appendFileSync(path.join(home,'trace.jsonl'),JSON.stringify(e)+'\n');
 if(role==='host'){
   const bin=path.join(home,'bin');
-  fs.mkdirSync(bin);
+  fs.mkdirSync(bin,{recursive:true});
   for(const k of ['agy','codex'])fs.writeFileSync(path.join(bin,k+(process.platform==='win32'?'.exe':'')),'offline');
   process.env.PATH=bin;
   const spawn=cp.spawn;
@@ -25,12 +25,41 @@ if(role==='host'){
     trace({unexpected:path.basename(file)});
     throw Error('离线联调禁止其他程序');
   };
+  // Simulate a sharing violation only inside this fixture's disposable home.
+  const unlink=fs.unlinkSync;
+  fs.unlinkSync=file=>{
+    if(path.basename(file)==='sum.js'&&fs.existsSync(path.join(home,'simulate-lock')))
+      throw Object.assign(Error('fixture lock'),{code:'EBUSY'});
+    return unlink(file);
+  };
   require('../server');
 }else{
   assert.ok(['agy','codex'].includes(role));
   const args=process.argv.slice(3);
   const output=obj=>console.log(JSON.stringify(obj));
-  if(args[0]==='--version'){
+  if(args[0]==='models'){
+    assert.equal(role,'agy');assert.deepEqual(args,['models']);
+    trace({role,args});
+    if(fs.existsSync(path.join(home,'catalog-fail'))){
+      console.error('FAKE_private');process.exitCode=1;
+     }else if(fs.existsSync(path.join(home,'variants')))console.log('sample-high    Sample (High)\nsample-low    Sample (Low)\nother-high    Other (Low)');
+    else console.log('sample-high     Sample (High)\nsample-high     Sample (High)\n--unsafe    Invalid');
+  }else if(args[0]==='app-server'){
+    assert.equal(role,'codex');assert.deepEqual(args,['app-server','--listen','stdio://']);
+    let step=0;
+    require('node:readline').createInterface({input:process.stdin}).on('line',line=>{
+      const m=JSON.parse(line);trace({role,method:m.method});
+      assert.equal(m.method,['initialize','initialized','model/list','model/list'][step++]);
+      if(step===1){assert.ok(m.params.clientInfo.name);output({id:m.id,result:{userAgent:'test'}})}
+      if(step===2)assert.equal(m.id,undefined);
+      if(step>=3){
+        assert.equal(m.params.cursor,step===3?undefined:'next');
+        assert.equal(m.params.includeHidden,false);
+        output({method:'notice',params:{}});
+        output({id:m.id,result:{data:[{id:'row',model:'mock-'+step,displayName:'Mock '+step,supportedReasoningEfforts:step===3?[{reasoningEffort:'medium'},{reasoningEffort:'high'},{reasoningEffort:'invalid flag'}]:[]},{id:'secret',hidden:true}],nextCursor:step===3?'next':null}});
+      }
+    });
+  }else if(args[0]==='--version'){
     console.log(role+' 1.2.3');
   }else if(args[0]==='login'){
     assert.deepEqual(args,role==='agy'?['login','--status']:['login','status']);
@@ -51,6 +80,9 @@ if(role==='host'){
     }
     const stage=role==='codex'?'work':prompt.includes('只读验收任务')?'review':'plan';
     trace({role,args,cwd:process.cwd(),prompt,stage,pid:process.pid});
+    if(stage==='work'&&prompt.includes('QUOTA_TEST')&&args.includes('codex-a')){
+      console.error('429 quota exceeded');process.exitCode=1;return;
+    }
     if(role==='agy'){
       output({event:'init',conversation_id:'mock'});
       output({event:'step_update',step_update:{step_type:'tool',tool_name:'list_dir'}});

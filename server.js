@@ -1,12 +1,12 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),os=require('node:os');
 const {randomBytes}=require('node:crypto'),{spawn}=require('node:child_process');
-const {VERSION,root,copyProjectAsync,snapshotAsync,safeDirectory,validateSource,diffFiles,probeInfo,desktopApps,openDesktop,invoke,pipeline,clean,run}=require('./core');
+const {quota,VERSION,root,copyProjectAsync,snapshotAsync,safeDirectory,validateSource,diffFiles,probeInfo,desktopApps,openDesktop,invoke,pipeline,clean,run}=require('./core');
 const {setTimeout:delay}=require('node:timers/promises');
 const win=process.platform==='win32',token=randomBytes(24).toString('hex');
 const offline=process.env.DUORUN_OFFLINE==='1';
 process.title=`DuoRun v${VERSION} - 双 AI 桌面编程协作台`;
-const state={
+let state={
   version:VERSION,offline,running:false,paused:false,demo:false,phase:'就绪',
   tools:{},toolDetails:{},desktop:{agy:false,codex:false},
   events:[],live:null,changes:{added:[],modified:[],deleted:[],total:0},
@@ -28,17 +28,13 @@ function resultFile(dir,name){
 }
 
 function openTarget(body,key){
-  const target=body[key]===undefined?state[key]:body[key];
-  const job=[state,...state.history].find(job=>job[key]===target);
+  const target=body[key]===undefined?(body.id?pool.jobs.get(body.id)?.view:state)?.[key]:body[key];
+  const job=[state,...state.history,...Array.from(pool.jobs.values(),j=>j.view)].find(job=>job[key]===target);
   if(!target||!job)throw Error('只能打开当前任务或历史记录中的结果目录。');
   const dir=resultDir(job.dir);
   return key==='dir'?dir:safeDirectory(path.join(dir,'project'));
 }
 
-function localStamp(){
-  const d=new Date(),p=n=>String(n).padStart(2,'0');
-  return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
-}
 
 function formatUsage(u){
   if(!u||typeof u!=='object')return '';
@@ -66,7 +62,7 @@ function refreshHistory(){
         }
       }catch{continue}
       items.push({
-        name:e.name,dir,projectDir,mtime:stat.mtimeMs,
+        jobId:meta.jobId||(/^duorun-[a-f0-9]{32}$/.test(e.name)?e.name.slice(7):undefined),name:e.name,dir,projectDir,mtime:stat.mtimeMs,
         time:new Date(stat.mtimeMs).toLocaleString('zh-CN',{hour12:false}),
         phase:clean(meta.phase||'无状态记录').slice(0,30),
         taskSummary:clean(meta.taskSummary||e.name).slice(0,80),
@@ -120,7 +116,7 @@ function writeReport(task){
   ].join('\n');
   fs.writeFileSync(resultFile(state.dir,'任务报告.md'),md,'utf8');
   fs.writeFileSync(resultFile(state.dir,'任务元数据.json'),JSON.stringify({
-    version:VERSION,
+    version:VERSION,jobId:current.id,mark:current.owner?.mark,
     phase:state.phase,
     taskSummary:clean(task).replace(/\s+/g,' ').trim().slice(0,90),
     changesTotal:ch.total,
@@ -143,21 +139,37 @@ function record(who,phase,text='',commands,usage){
   }
 }
 
-async function launch({source,task,rounds,timeoutMin=20,demo}){
+const cleanup=require('./cleanup');
+const idle=state;
+let pool;
+let current;
+function view(id){
+  const j=id?pool.jobs.get(id):current;
+  if(id&&!j)throw Error('找不到任务');
+  const v=j?.view||idle;
+  return {...idle,...v,history:state.history,tools:state.tools,desktop:state.desktop,toolDetails:state.toolDetails,
+    jobs:pool.list(),trash:pool.trash(),id:j?.id,title:clean(j?.input.task||''),models:j?.models,lastCompleted:j?.completed.at(-1)?.phase,
+    blocked:pool.blocked,busy:!!pool.active};
+}
+async function launch(j,save){
+  const {source,task,rounds,timeoutMin=20,demo}=j.input;
+  current=j;
+  const {tools,desktop,toolDetails,history}=state;
+  state=Object.assign(j.view,{tools,desktop,toolDetails,history,offline,version:VERSION});
   controller=new AbortController();
   const signal=controller.signal;
   const timeoutMs=Math.max(1,Number(timeoutMin)||20)*60*1000;
   Object.assign(state,{
-    running:true,paused:false,demo:!!demo,phase:'准备中',events:[],live:null,
-    changes:{added:[],modified:[],deleted:[],total:0},
-    dir:'',projectDir:'',calls:0,limit:3+rounds*2,start:Date.now(),end:0
+    running:true,paused:false,demo:!!demo,phase:'准备中',live:null,
+    changes:state.changes||{added:[],modified:[],deleted:[],total:0},
+    dir:state.dir||'',projectDir:state.projectDir||'',calls:j.completed.length,limit:3+rounds*2,start:state.start||Date.now(),end:0
   });
   let dir='',baseSnap,lastSnap;
   const updateChanges=async(signal,readOnly=false)=>{
     if(demo||!baseSnap)return;
     const next=await snapshotAsync(dir,signal);
     const unexpected=readOnly&&diffFiles(lastSnap,next).total>0;
-    lastSnap=next;
+    lastSnap=next;j.last=[...next];
     const changes=diffFiles(baseSnap,next);
     for(const kind of ['added','modified','deleted'])changes[kind]=changes[kind].map(clean);
     state.changes=changes;
@@ -165,27 +177,34 @@ async function launch({source,task,rounds,timeoutMin=20,demo}){
     if(unexpected)throw Error('只读规划或审查期间项目文件发生变动，已停止交接，请人工检查变更清单。');
   };
   try{
-    if(demo){
-      record('system','模拟演示','以下为预设离线演示流程，展示规划、实施、文件变更追踪与返修审查，不调用 AI，也不读写磁盘。');
+    save();
+    if(state.projectDir){
+      cleanup.beforeResume(j);
+      dir=safeDirectory(path.join(resultDir(state.dir),'project'));
+      if(dir!==state.projectDir||!j.base||!j.last)throw Error('任务目录或快照无效');
+      baseSnap=new Map(j.base);lastSnap=new Map(j.last);
+      await updateChanges(signal,true);
+    }else if(demo){
+      if(!state.events.length)record('system','模拟演示','以下为预设离线演示流程，展示规划、实施、文件变更追踪与返修审查，不调用 AI，仅在本地保存进度。');
     }else{
       fs.mkdirSync(root,{recursive:true});
       safeDirectory(root);
-      const slug=clean(source?path.basename(source):'new').replace(/[^A-Za-z0-9_-]+/g,'').slice(0,20)||'task';
-      state.dir=fs.mkdtempSync(path.join(root,`${localStamp()}-${slug}-`));
+      state.dir=cleanup.create(j);
       // A partial copy must never appear as a continuable project, including
       // after an interrupted process or a second DuoRun instance scanning it.
       const staging=path.join(resultDir(state.dir),'preparing');
       fs.mkdirSync(staging);
-      const info=await copyProjectAsync(source,staging,signal);
+      const info=await copyProjectAsync(validateSource(source),staging,signal);
       baseSnap=lastSnap=await snapshotAsync(staging,signal);
       dir=path.join(resultDir(state.dir),'project');
       fs.renameSync(safeDirectory(staging),dir);
       state.projectDir=dir;
+      j.base=j.last=[...baseSnap];save();
       fs.writeFileSync(resultFile(state.dir,'已跳过.txt'),info.skipped.map(clean).join('\n'),'utf8');
       record('system','任务已建立',clean(task)+(source?`\n源目录: ${source}`:'\n模式: 空白新项目')+`\n已复制 ${info.files} 个文件，跳过 ${info.skipped.length} 个条目。单阶段超时上限 ${timeoutMin} 分钟。`);
     }
     const step=async(who,name)=>{
-      while(state.paused&&!signal.aborted){state.phase='已暂停';state.live=null;await delay(100,undefined,{signal})}
+      if(state.paused)throw Object.assign(Error('已暂停'),{paused:true});
       if(signal.aborted)throw Error('任务已停止');
       if(!demo)safeDirectory(dir);
       state.calls++;
@@ -214,12 +233,11 @@ async function launch({source,task,rounds,timeoutMin=20,demo}){
       return stages.res;
     };
     const checkedInvoke=async(who,...args)=>{
-      const result=await invoke(who,...args);
-      if(who==='agy')await updateChanges(signal,true);
-      return result;
+      try{return await invoke(who,...args)}
+      finally{if(who==='agy'&&!signal.aborted)await updateChanges(signal,true)}
     };
     const msg=await pipeline({
-      task,rounds,dir,signal,step,log:record,
+      task,rounds,dir,signal,step,log:record,completed:j.completed,models:j.models,save,
       call:demo?mock:checkedInvoke,timeoutMs,onProgress,afterWork:()=>updateChanges(signal)
     });
     state.phase=demo&&msg==='审查通过'?'演示结束':msg;
@@ -227,18 +245,20 @@ async function launch({source,task,rounds,timeoutMin=20,demo}){
   }catch(e){
     state.live=null;
     let detail=signal.aborted?'任务已停止':clean(e.message);
-    if(baseSnap){
+    if(baseSnap&&!e.paused){
       try{await updateChanges()}catch(err){detail+='\n无法完整核验变更：'+clean(err.message)}
     }
-    state.phase=signal.aborted?'已停止':'需处理';
+    state.phase=signal.aborted?'已停止':e.paused?'已暂停':quota(detail)?'等待额度':'需处理';
+    if(['已暂停','等待额度'].includes(state.phase))state.calls=j.completed.length;
     try{record('system',state.phase,detail)}catch(err){state.events.push({who:'system',phase:'无法写入日志',text:clean(err.message)})}
   }finally{
-    state.live=null;state.running=false;state.paused=false;state.end=Date.now();
+    state.live=null;state.running=false;state.paused=['等待额度','已暂停'].includes(state.phase);state.end=Date.now();
     if(!demo){
       try{writeReport(task)}catch(err){
         state.events.push({who:'system',phase:'无法写入报告',text:clean(err.message)});
         if(!signal.aborted)state.phase='需处理';
       }
+      cleanup.seal(j);
       refreshHistory();
     }
   }
@@ -286,8 +306,35 @@ const server=http.createServer(async(req,res)=>{
     let body='';req.setEncoding('utf8');for await(const part of req){body+=part;if(body.length>16000)throw Error('内容过长')}
     const b=JSON.parse(body||'{}');
     if(!b||typeof b!=='object'||Array.isArray(b))throw Error('请求格式不正确。');
+    let id=b.id;
+    if(id!==undefined&&(!pool.jobs.has(id)||typeof id!=='string'))throw Error('无效任务');
+    const target=id?pool.jobs.get(id):current;
     switch(req.url){
       case '/state':break;
+      case '/purge-preview':
+        return reply(200,pool.preview(b));
+      case '/purge':
+      case '/archive':
+      case '/restore':{
+        const restore=req.url==='/restore';
+        if(req.url==='/purge'){
+          pool.purge(b);
+          refreshHistory();
+        }else{
+          if(!restore&&b.confirm!==true)throw Error('请确认归档此任务');
+          pool.moveRecord(b.recordId,b.revision,restore);
+        }
+        if(!restore&&current?.id===b.recordId){
+          current=undefined;
+          const {tools,toolDetails,desktop,history}=state;
+          state=Object.assign(idle,{tools,toolDetails,desktop,history});
+        }
+        if(!restore&&id===b.recordId)id=undefined;
+        break;
+      }
+      case '/models':
+        if(offline)throw Error('离线模式不查询 CLI');
+        return reply(200,await require('./catalog').catalog(b.provider,b.refresh===true));
       case '/pick':{
         if(!win)throw Error('请直接粘贴项目路径');
         if(picking)throw Error('文件夹选择窗口已打开，请在桌面或任务栏查看');
@@ -302,8 +349,8 @@ const server=http.createServer(async(req,res)=>{
       }
       case '/detect':if(!state.running)await detect();break;
       case '/start':{
-        if(state.running)throw Error('已有任务运行中');
-        if(b.demo===true){launch({task:'温度转换演示',source:'',rounds:1,timeoutMin:20,demo:true});break}
+        if(state.running&&!b.requestId)throw Error('已有任务运行中，请使用任务编号排队');
+        if(b.demo===true){id=pool.submit({task:'温度转换演示',source:'',rounds:1,timeoutMin:20,demo:true},b.models,b.requestId);break}
         if(offline)throw Error('离线模式仅支持模拟演示。');
         if(detecting)throw Error('正在检测 CLI，请稍后重试。');
         const rounds=b.rounds,timeoutMin=b.timeoutMin??20;
@@ -316,14 +363,24 @@ const server=http.createServer(async(req,res)=>{
           if(info.auth==='no')throw Error(`检测到 ${label} CLI 尚未登录，请先在终端完成登录后点击“重新检测”。`);
         }
         const source=validateSource(b.source.trim().replace(/^"|"$/g,''));
-        launch({task:b.task.trim(),source,rounds,timeoutMin,demo:false});
+        id=pool.submit({task:clean(b.task.trim()),source,rounds,timeoutMin,demo:false},b.models,b.requestId);
         break;
       }
+      case '/resume':
+        if(!target?.input.demo&&(detecting||['agy','codex'].some(k=>!state.toolDetails[k]?.ok||state.toolDetails[k].auth==='no')))
+          throw Error('请先完成 CLI 检测和登录');
+        pool.resume(target,b.models);break;
       case '/pause':
-        if(state.running&&!controller.signal.aborted)
+        if(target?.view.paused&&!target.view.running&&b.paused!==true)pool.resume(target);
+        else if(target&&target===pool.active&&!controller.signal.aborted){
           state.paused=typeof b.paused==='boolean'?b.paused:!state.paused;
+          pool.save(target);
+        }
         break;
-      case '/stop':if(state.running){state.phase='正在停止';state.paused=false;state.live=null;controller.abort()}break;
+      case '/stop':
+        if(target&&target===pool.active){state.phase='正在停止';state.paused=false;state.live=null;controller.abort()}
+        else pool.stop(target);
+        break;
       case '/open':{
         const target=openTarget(b,'dir');
         openWindows('explorer.exe',[target]);
@@ -341,11 +398,13 @@ const server=http.createServer(async(req,res)=>{
       }
       default:return reply(404,{error:'未知操作'});
     }
-    reply(200,state);
+    reply(200,view(id));
   }catch(e){reply(400,{error:e instanceof SyntaxError?'无效的 JSON 请求':clean(e.message)})}
 });
 
-server.listen(0,'127.0.0.1',()=>{
+function startServer(){
+  pool=require('./jobs')(launch,offline);
+  server.listen(0,'127.0.0.1',()=>{
   host='127.0.0.1:'+server.address().port;
   const url='http://'+host+'/#'+token;
   console.log(`DuoRun v${VERSION} · 保持此窗口打开。若浏览器未自动打开，请复制下面的完整地址。\n${url}`);
@@ -353,7 +412,15 @@ server.listen(0,'127.0.0.1',()=>{
   detect().catch(e=>console.error('CLI 检测失败：'+clean(e.message)));
 });
 
+}
+const guard=require('node:net').createServer(socket=>socket.destroy());
+if(win){
+  const suffix=require('node:crypto').createHash('sha256').update(root.toLowerCase()).digest('hex');
+  guard.on('error',()=>{console.error('无法独占任务队列，请检查是否已打开 DuoRun。');process.exitCode=1});
+  guard.listen('\\\\.\\pipe\\DuoRun-'+suffix,startServer);
+}else startServer();
 function shutdown(){
+  guard.close();
   controller?.abort();
   try{server.close()}catch{}
   setTimeout(()=>process.exit(0),1200).unref();

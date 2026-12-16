@@ -80,3 +80,127 @@ test('展示命令用纯文本，历史区随桌面端检测结果刷新',async(
   context.render({...state,desktop:{agy:true,codex:true}});
   assert.deepEqual(buttons(),['继续','A','C','目录']);
 });
+
+test('侧栏切换只读对应任务，空队列记录不会遗留前一个任务的日志',async()=>{
+  const jobs=[{id:'a',title:'第一项',phase:'已暂停'},{id:'b',title:'第二项',phase:'排队中'}];
+  let id='a';
+  const {el,requests}=await client(()=>({...idle,jobs,id,models:{agy:'gemini-pro',codex:''},
+    paused:id==='a',title:id,events:id==='a'?[{who:'system',phase:'规划',text:'仅第一项'}]:[]}));
+  await el.jobs.children[0].children[0].onclick();
+  assert.equal(el.detail.hidden,false);
+  assert.equal(el.feed.children[0].children[1].textContent,'仅第一项');
+  assert.equal(el['resume-agy'].value,'gemini-pro');
+  id='b';await el.jobs.children[1].children[0].onclick();
+  assert.equal(el.title.textContent,'b');
+  assert.equal(el.feed.children.length,0);
+  assert.equal(el['resume-options'].hidden,true);
+  assert.ok(requests.every(x=>x.url==='/state'));
+  assert.deepEqual(requests.at(-1).body,{id:'b'});
+});
+
+test('新建和续跑均为下拉框，刷新保留旧 ID，另一侧失败不改变选择',async()=>{
+  let newer=false;
+  const {el,context,requests}=await client(url=>url==='/models'?{items:[{id:newer?'new':'prior',name:'名称'}],at:Date.now()}:idle);
+  for(const prefix of ['model','resume'])for(const k of ['agy','codex'])
+    assert.ok(html.includes('<select id="'+prefix+'-'+k+'"'));
+  await el['model-agy-refresh'].onclick();
+  assert.equal(el['model-agy'].children[1].value,'prior');
+  el['model-agy'].value='prior';
+  context.render({...idle,jobs:[],id:'saved',paused:true,models:{agy:'prior',codex:'old'}});
+  newer=true;await el['resume-agy-refresh'].onclick();
+  for(const prefix of ['model','resume']){
+    assert.equal(el[prefix+'-agy'].value,'prior');
+    assert.match(el[prefix+'-agy-status'].textContent,/未列出/);
+  }
+  context.fetch=async()=>{throw Error('private')};
+  await el['resume-codex-refresh'].onclick();
+  assert.match(el['resume-codex-status'].textContent,/查询失败/);
+  assert.equal(el['resume-codex'].value,'old');
+  assert.equal(el['model-agy'].value,'prior');
+  assert.ok(requests.every(r=>['/state','/models'].includes(r.url)));
+});
+
+test('模型和思考程度相邻，切换清空，旧任务映射精确 ID，默认不猜档位',async()=>{
+  const items=[{id:'a-high',name:'A (High)',family:{stem:'a',name:'A',level:'high'}},
+    {id:'a-low',name:'A (Low)',family:{stem:'a',name:'A',level:'low'}},
+    {id:'plain',name:'Plain'},{id:'cx',name:'CX',efforts:['medium','high']}];
+  const {el,context,requests}=await client(url=>url==='/models'?{items,at:Date.now()}:idle);
+  for(const k of ['agy','codex']){
+    await el['model-'+k+'-refresh'].onclick();
+    for(const prefix of ['model','resume']){
+      const base=prefix+'-'+k;
+      assert.ok(html.includes('<div class="model-pair"><select id="'+base+'"><option value="">沿用 CLI 设置</option></select><label>思考程度<select id="'+base+'-effort"'));
+      assert.equal(el[base+'-effort'].disabled,true);
+    }
+  }
+  const change=(id,value)=>{el[id].value=value;el[id].onchange()};
+  assert.equal(el['model-agy'].children.length,4);
+  change('model-agy','@a');
+  assert.throws(()=>context.models('model'),/明确选择/);
+  change('model-agy-effort','low');
+  assert.equal(context.models('model').agy,'a-low');
+  change('model-codex','cx');
+  assert.deepEqual(el['model-codex-effort'].children.map(x=>x.value),['','medium','high']);
+  change('model-codex-effort','medium');
+  assert.equal(context.models('model').codexEffort,'medium');
+  change('model-codex','plain');
+  assert.equal(el['model-codex-effort'].value,'');
+  assert.equal(el['model-codex-effort'].disabled,true);
+  context.render({...idle,jobs:[],id:'saved',paused:true,models:{agy:'a-high',codex:'cx'}});
+  assert.equal(el['resume-agy-effort'].value,'high');
+  assert.equal(context.models('resume').agy,'a-high');
+  change('resume-agy','');change('resume-codex','');
+  await el.resume.onclick();
+  assert.deepEqual(requests.at(-1).body.models,{agy:'',codex:''});
+});
+
+test('历史行归档，取消不请求，确认后切回新建，可从归档室恢复',async()=>{
+  const job={id:'a',title:'测试',phase:'已暂停',revision:'v1'};
+  const state={...idle,id:'a',jobs:[job],trash:[]};
+  const {el,context,requests}=await client(url=>url==='/archive'?{...idle,jobs:[],trash:[job]}:state);
+  const row=()=>[el.jobs.children[0].children[0],el.jobs.children[0].children[1].children[1].children[0]];
+  await row()[0].onclick();
+  context.confirm=message=>{assert.match(message,/不会删除原项目/);return false};
+  const n=requests.length;
+  await row()[1].onclick();
+  assert.equal(requests.length,n);assert.equal(el.detail.hidden,false);
+  context.confirm=()=>true;
+  await row()[1].onclick();
+  assert.deepEqual(requests.at(-1),{url:'/archive',body:{id:'a',recordId:'a',revision:'v1',confirm:true}});
+  assert.equal(el.detail.hidden,true);assert.equal(el.compose.hidden,false);
+  assert.match(html,/<details id="recycle"><summary id="recycle-label">归档室/);
+  assert.equal(el['recycle-label'].textContent,'归档室（1）');
+  assert.ok(!el.recycle.open);
+  el.recycle.open=true;
+  assert.equal(el.recycled.children[0].children[1].children[1].children[0].textContent,'取消归档');
+  await el.recycled.children[0].children[1].children[1].children[0].onclick();
+  assert.equal(requests.at(-1).url,'/restore');assert.equal(el.recycle.open,false);assert.equal(el['recycle-label'].textContent,'归档室（0）');
+  context.render({...state,jobs:[{...job,protected:true}]});
+  assert.equal(row()[1].textContent,'归档');assert.equal(row()[1].disabled,true);
+});
+
+test('彻底删除两次确认，取消不执行，归档和普通列表都可预览',async()=>{
+  const job={id:'a',title:'测试',phase:'已停止',revision:'v1'};
+  const state={...idle,jobs:[job],trash:[{...job,id:'b'}]};
+  const {el,context,requests}=await client(url=>url==='/purge-preview'?{title:'测试',ticket:'once',files:false,note:'保留文件'}:state);
+  const button=el.jobs.children[0].children[1].children[1].children[1];
+  let count=0;context.confirm=()=>++count===1;
+  await button.onclick();assert.equal(count,2);assert.equal(requests.at(-1).url,'/purge-preview');
+  context.confirm=()=>true;
+  await el.recycled.children[0].children[1].children[1].children[1].onclick();
+  assert.equal(requests.at(-1).url,'/purge');
+  assert.deepEqual(requests.at(-1).body,{recordId:'b',revision:'v1',archived:true,confirm:true,ticket:'once'});
+  assert.match(el['purge-status'].textContent,/保留文件/);
+});
+
+test('历史和归档始终展示更多操作，受保护项说明原因',async()=>{
+  const job={id:'a',title:'示例',phase:'排队中',revision:'1',protected:true};
+  const {el}=await client(()=>({...idle,jobs:[job],trash:[{...job,id:'b',revision:''}]}));
+  for(const list of [el.jobs,el.recycled]){
+    const [trigger,menu]=list.children[0].children[1].children;
+    assert.equal(trigger.textContent,'⋯');assert.equal(menu.hidden,true);
+    assert.equal(menu.children[1].textContent,'彻底删除');
+    assert.ok(menu.children[0].disabled&&menu.children[1].disabled);
+    assert.match(menu.children[2].textContent,/取消排队|记录版本/);
+  }
+});

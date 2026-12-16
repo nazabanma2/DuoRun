@@ -155,10 +155,12 @@ test('进程流式行回调、取消与超时',async()=>{
   }
 });
 
-test('本地 HTTP 服务安全校验与状态接口联调',async()=>{
+test('本地 HTTP 服务安全校验与状态接口联调',async t=>{
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'duorun-state-'));
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true,maxRetries:5}));
   const child=spawn(process.execPath,[path.join(__dirname,'server.js')],{
     cwd:__dirname,
-    env:{...process.env,DUORUN_NO_OPEN:'1',DUORUN_OFFLINE:'1'},
+    env:{...process.env,HOME:home,USERPROFILE:home,DUORUN_NO_OPEN:'1',DUORUN_OFFLINE:'1'},
     stdio:['ignore','pipe','pipe']
   });
   try{
@@ -184,6 +186,9 @@ test('本地 HTTP 服务安全校验与状态接口联调',async()=>{
     const state=await okRes.json();
     assert.equal(state.version,VERSION);
     assert.equal(state.offline,true);
+    const catalog=await fetch(origin+'/models',{method:'POST',headers:{Origin:origin,'X-DuoRun':tok,'Content-Type':'application/json'},body:JSON.stringify({provider:'agy'})});
+    assert.equal(catalog.status,400);
+    assert.match((await catalog.json()).error,/离线模式/);
     assert.deepEqual(state.toolDetails,{});
     assert.equal(state.running,false);
     const refused=await fetch(origin+'/start',{method:'POST',headers:{Origin:origin,'X-DuoRun':tok,'Content-Type':'application/json'},body:'{}'});
@@ -201,9 +206,10 @@ test('Start.cmd 保持纯 ASCII + CRLF 且可被 Windows cmd.exe 正常启动',a
   assert.equal(raw.includes(Buffer.from('\r\n')),true,'Start.cmd 必须使用 CRLF 换行');
   assert.equal(/[^\r]\n/.test(raw.toString('latin1')),false,'Start.cmd 不得包含裸 LF');
   if(process.platform!=='win32')return;
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'duorun-entry-'));
   const child=spawn(path.join(process.env.SystemRoot||'C:\\Windows','System32','cmd.exe'),['/c',cmdPath],{
     cwd:__dirname,
-    env:{...process.env,DUORUN_NO_OPEN:'1',DUORUN_OFFLINE:'1'},
+    env:{...process.env,USERPROFILE:home,HOME:home,DUORUN_NO_OPEN:'1',DUORUN_OFFLINE:'1'},
     stdio:['ignore','pipe','pipe']
   });
   try{
@@ -219,7 +225,25 @@ test('Start.cmd 保持纯 ASCII + CRLF 且可被 Windows cmd.exe 正常启动',a
       child.on('exit',code=>bad(Error(`Start.cmd 异常退出(${code}): ${err||buf}`)));
     });
     assert.match(out,new RegExp('DuoRun v'+VERSION.replace(/\./g,'\\.')));
+    const [,origin,key]=out.match(/(http:\/\/127\.0\.0\.1:\d+)\/#([a-f0-9]+)/);
+    const call=async(name,body)=>{
+      const res=await fetch(origin+'/'+name,{method:'POST',headers:{Origin:origin,'X-DuoRun':key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+      assert.equal(res.status,200);return res.json();
+    };
+    assert.match(await (await fetch(origin+'/')).text(),/id="new-job"/);
+    const {id,offline}=await call('start',{demo:true});
+    assert.equal(offline,true);
+    await call('pause',{id,paused:true});
+    await new Promise(resolve=>setTimeout(resolve,1600));
+    const paused=await call('state',{id});
+    assert.equal(paused.lastCompleted,'规划');
+    assert.equal(paused.phase,'已暂停');
+    assert.ok(fs.existsSync(path.join(home,'.duorun-jobs',id+'.json')));
+    assert.equal((await call('resume',{id})).running,true);
+    await call('stop',{id});
   }finally{
-    spawn(path.join(process.env.SystemRoot||'C:\\Windows','System32','taskkill.exe'),['/PID',String(child.pid),'/T','/F'],{stdio:'ignore'});
+    const killer=spawn(path.join(process.env.SystemRoot||'C:\\Windows','System32','taskkill.exe'),['/PID',String(child.pid),'/T','/F'],{stdio:'ignore'});
+    await require('node:events').once(killer,'exit');
+    fs.rmSync(home,{recursive:true,force:true,maxRetries:5});
   }
 });

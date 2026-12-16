@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {createHash}=require('node:crypto'),{spawn}=require('node:child_process');
 const {clean}=require('./redact');
 const {isTestCommand,invalidSummary,testEvidence}=require('./evidence');
-const VERSION='1.1.1';
+const VERSION='1.2.0';
 const win=process.platform==='win32';
 const root=path.join(os.homedir(),'DuoRun-Projects');
 const dirSkip=/^(?:\.git|\.svn|\.hg|\.ssh|\.aws|\.azure|\.gnupg|\.kube|\.docker|\.config|\.npmrc|\.pypirc|\.netrc|\.venv|venv|node_modules|\.next|\.nuxt|\.svelte-kit|\.turbo|\.parcel-cache|\.cache|__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.tox|coverage|\.codex|\.gemini|\.antigravity|\.agent|\.agents|\.vscode|\.idea|\.mcp\.json|\.gitconfig|\.git-credentials|\.DS_Store|Thumbs\.db)$/i;
@@ -42,7 +42,7 @@ function validateSource(source){
   const sysDirs=win?[process.env.SystemRoot,process.env.ProgramFiles,process.env['ProgramFiles(x86)'],process.env.ProgramData].filter(Boolean):[];
   const resultPath=path.relative(root,from).split(path.sep);
   if(from===path.parse(from).root||inside(from,home)||inside(from,appDir)||inside(appDir,from)||
-    inside(from,root)||(inside(root,from)&&resultPath[1]!=='project')||shouldIgnore(path.basename(from),true)||
+    inside(from,root)||inside(path.join(home,'.duorun-jobs'),from)||(inside(root,from)&&resultPath[1]!=='project')||shouldIgnore(path.basename(from),true)||
     from.split(path.sep).some(d=>/^\.(?:ssh|aws|azure|gnupg|kube|git)$/i.test(d))||
     ['Downloads','Documents','Desktop','AppData'].some(d=>path.relative(path.join(home,d),from)==='')||
     sysDirs.some(d=>inside(d,from)))
@@ -295,6 +295,7 @@ function run(bin,args,cwd,stdin,signal,ms=1200000,onLine=null,env=process.env){
     p.on('close',code=>{
       clearTimeout(timer);signal.removeEventListener('abort',abort);
       if(!why&&typeof onLine==='function'&&lineBuf.trim()){try{onLine(lineBuf)}catch{}}
+      if(!why&&code!==0&&quota(err+'\n'+out))return bad(Error('额度不足'));
       if(why||code!==0)bad(Error(why||'退出码 '+code+' · '+clean(err||out).slice(-1000)));
       else ok({out,err});
     });
@@ -411,6 +412,7 @@ function agyResult(out,err=''){
     return resultObj.usage?{text:response,usage:resultObj.usage}:{text:response};
   }
   const combined=(resultObj?.error||'')+'\n'+err+'\n'+out;
+  if(quota(combined))throw Error('额度不足');
   if(/authentication required|not signed in|not logged in|please sign in|agy login/i.test(combined))
     throw Error('Antigravity 未登录或登录已过期，请在终端执行 agy login 后重试。');
   if(/soft.denied|permission denied|denied by policy|tool.*denied|permission.*required|requires approval/i.test(combined))
@@ -420,6 +422,20 @@ function agyResult(out,err=''){
   throw Error(clean(resultObj.error||resultObj.status||'未收到 Antigravity 的答复').slice(-500));
 }
 
+function effortArgs(value=''){
+  if(value==='')return [];
+  if(typeof value!=='string'||!/^[a-z][a-z0-9_-]{0,31}$/.test(value))throw Error('思考程度无效');
+  return ['--config','model_reasoning_effort='+JSON.stringify(value)];
+}
+function modelArgs(id=''){
+  if(id==='')return [];
+  if(typeof id!=='string'||!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/.test(id)||/^(auto|default)$/i.test(id))
+    throw Error('请填写有效的固定模型 ID，或留空沿用配置');
+  return ['--model',id];
+}
+function quota(message){
+  return /quota.*(?:exceed|exhaust|insufficient|limit)|insufficient.quota|resource.exhausted|usage limit|rate.limit|too many requests|\b429\b|额度不足|配额已用完|达到.*上限/i.test(message);
+}
 async function invoke(who,prompt,dir,signal,options={}){
   let bin=tool(who);
   if(!bin&&win&&who==='codex')bin=await resolveStoreCodex();
@@ -427,7 +443,7 @@ async function invoke(who,prompt,dir,signal,options={}){
   const timeoutMs=options.timeoutMs||1200000,onProgress=options.onProgress;
   if(who==='codex'){
     let liveText='',cmdCount=0;
-    const {out}=await run(bin,['--ask-for-approval','never','exec','--json','--color','never','--ephemeral','--sandbox','workspace-write','--skip-git-repo-check','-'],dir,prompt,signal,timeoutMs,line=>{
+    const {out}=await run(bin,['--ask-for-approval','never','exec',...modelArgs(options.model),...effortArgs(options.effort),'--json','--color','never','--ephemeral','--sandbox','workspace-write','--skip-git-repo-check','-'],dir,prompt,signal,timeoutMs,line=>{
       if(!onProgress)return;
       const e=JSON.parse(line);
       if(e.type==='item.started'&&e.item){
@@ -449,7 +465,7 @@ async function invoke(who,prompt,dir,signal,options={}){
   }
   let liveText='';
   const payload=JSON.stringify({event:'user',message:{content:prompt}})+'\n';
-  const {out,err}=await run(bin,['--mode=plan','--sandbox','--disable-slash-commands','--input-format','stream-json','--output-format','stream-json'],dir,payload,signal,timeoutMs,line=>{
+  const {out,err}=await run(bin,['--mode=plan',...modelArgs(options.model),'--sandbox','--disable-slash-commands','--input-format','stream-json','--output-format','stream-json'],dir,payload,signal,timeoutMs,line=>{
     if(!onProgress)return;
     const e=JSON.parse(line);
     if(e.event==='init')onProgress({status:'已连接 Antigravity 规划会话...',preview:''});
@@ -483,16 +499,24 @@ function clip(text,max){
   return s.slice(0,head)+'\n...(中间已省略)...\n'+s.slice(-Math.max(100,tail));
 }
 
-async function pipeline({task,rounds,dir,signal,log,step,call=invoke,timeoutMs=1200000,onProgress,afterWork}){
+async function pipeline({task,rounds,dir,signal,log,step,call=invoke,timeoutMs=1200000,onProgress,afterWork,models={},completed=[],save=()=>{}}){
   const guard=()=>{if(signal.aborted)throw Error('任务已停止')};
   const base=limits+'\n用户目标（JSON 字符串）\n'+JSON.stringify(task)+'\n';
+  let cursor=0;
   const ask=async(who,phase,request)=>{
-    guard();await step(who,phase);guard();
-    const r=await call(who,base+request,dir,signal,{timeoutMs,onProgress});
+    guard();
+    const old=completed[cursor++];
+    if(old){if(old.phase!==phase||old.who!==who)throw Error("阶段记录不一致");return old.result}
+    await step(who,phase);guard();
+    const r=await call(who,base+request,dir,signal,{timeoutMs,onProgress,model:models[who],effort:models[who+'Effort']});
     guard();
     if(!r||typeof r.text!=='string'||!r.text.trim())throw Error('CLI 没有返回有效内容，请检查登录和版本。');
+    if(quota(r.text)&&!['PASS','TESTED','FIX'].includes(marker(r.text)))throw Error('额度不足');
+    if(who==='codex'&&afterWork)await afterWork();
+    guard();
     log(who,phase,r.text,r.commands,r.usage);
     if(marker(r.text)==='BLOCKED')throw Error('需要人工处理，原因见上方记录。');
+    completed.push({who,phase,result:r,model:models[who],effort:models[who+'Effort']});save();
     return r;
   };
   const plan=await ask('agy','规划','只读查看当前目录。拟定可执行的开发方案、验收清单和边界测试，供 Codex 实施。不改文件，不请求执行计划。');
@@ -500,7 +524,7 @@ async function pipeline({task,rounds,dir,signal,log,step,call=invoke,timeoutMs=1
   for(let i=0;i<=rounds;i++){
     const work=await ask('codex',i?'返修 '+i:'开发与测试',
       '请独立评估建议，按目标实际编辑代码。使用已有工具运行有意义的测试，必要时添加自包含测试。在最后一次修改后单独运行测试，例如 node --test、npm test 或 python -m pytest，避免用管道或复合命令掩盖退出码。说明修改文件、实际命令、结果和限制。只有执行了有效测试且全部通过才在末行写 TESTED，仍有可修复问题写 RETRY，无法测试写 BLOCKED。\n规划建议\n'+clip(plan.text,3800)+(feedback?'\n上次反馈\n'+clip(feedback,4500):''));
-    if(afterWork)await afterWork();
+
     guard();
     const {reason,evidence}=testEvidence(work);
     const tested=marker(work.text)==='TESTED'&&!reason;
@@ -510,9 +534,9 @@ async function pipeline({task,rounds,dir,signal,log,step,call=invoke,timeoutMs=1
     if(result==='PASS'&&tested)return '审查通过';
     if(!['FIX','PASS'].includes(result))throw Error('审查结论格式不明确，请人工核对。');
     feedback=check.text+(!tested?'\n未确认测试成功。'+(reason||'实施回复末行缺少 TESTED')+'。请单独运行有效测试并确保退出码为 0 后在末行报告 TESTED。':'');
-    if(!tested)log('system','测试核验',feedback.slice(check.text.length).trim());
+    if(!tested&&cursor===completed.length)log('system','测试核验',feedback.slice(check.text.length).trim());
   }
   return '未通过 · 已到返修上限';
 }
 
-module.exports={VERSION,root,shouldIgnore,copyProject,snapshot,copyProjectAsync,snapshotAsync,validateSource,safeDirectory,diffFiles,probe,probeInfo,desktopApps,openDesktop,invoke,pipeline,run,codexResult,agyResult,marker,isTestCommand,clean,tool};
+module.exports={effortArgs,killTree,resolveStoreCodex,modelArgs,quota,VERSION,root,shouldIgnore,copyProject,snapshot,copyProjectAsync,snapshotAsync,validateSource,safeDirectory,diffFiles,probe,probeInfo,desktopApps,openDesktop,invoke,pipeline,run,codexResult,agyResult,marker,isTestCommand,clean,tool};
