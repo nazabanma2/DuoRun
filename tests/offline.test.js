@@ -604,3 +604,17 @@ test('引用原项目（只读）支持超 250 MiB 大项目、按需带入、�
   const c=await serve(t,a.home);
   await assert.rejects(c.api('start',{task:'应拒绝启动',source:src,sourceMode:'reference',rounds:0,timeoutMin:20,confirm:true,requestId:'d'.repeat(32)}),/无法可靠限制写入原目录/);
 });
+
+test('POST /quota 返回 Antigravity 与 Codex 本地额度且受令牌保护',async t=>{
+  const a=await serve(t);
+  const sessDir=path.join(a.home,'.codex','sessions');
+  fs.mkdirSync(sessDir,{recursive:true});
+  fs.writeFileSync(path.join(sessDir,'s1.jsonl'),JSON.stringify({payload:{rate_limits:{primary:{used_percent:12}}}}));
+  const deny=await a.request('quota',{},{ 'X-DuoRun':'wrong' });
+  assert.equal(deny.status,403);
+  const q=await a.api('quota',{refresh:true});
+  assert.equal(q.agy.ok,true);
+  assert.equal(q.agy.gemini.fiveHourRemaining,88);
+  assert.equal(q.codex.ok,true);
+  assert.equal(q.codex.remainingPercent,88);
+});

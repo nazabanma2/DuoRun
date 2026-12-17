@@ -67,6 +67,8 @@ if(role==='host'){
     console.log(fs.existsSync(path.join(home,'no-ref-codex'))?'--json':'--sandbox workspace-write --ask-for-approval');
   }else if(args[0]==='sandbox'&&args[1]==='--help'&&role==='codex'){
     console.log(fs.existsSync(path.join(home,'no-ref-codex'))?'none':'Windows restricted token sandbox');
+  }else if(args[0]==='usage'&&role==='agy'){
+    console.log('\x1B[36mGemini Models          Five Hour Limit Remaining  88%   2026-12-18 10:00 CST\x1B[0m\nGemini Models          Weekly Limit Remaining     94%   2026-12-20 12:00 CST');
   }else if(args[0]==='login'){
     assert.deepEqual(args,role==='agy'?['login','--status']:['login','status']);
     if(fs.existsSync(path.join(home,'signed-out'))){

@@ -326,3 +326,27 @@ test('工作模式切换、按需带入文件传参及只读能力缺失提示',
   assert.equal(el['source-mode'].children[1].disabled,true);
   assert.match(el['ref-mode-hint'].textContent,/缺少受限沙箱/);
 });
+
+test('Markdown 渲染、命令失败计数折叠、返修回传旁白、预设与额度渲染',async()=>{
+  const {el,context}=await client();
+  context.render({...idle,running:true,phase:'Codex · 返修 1',
+    events:[{who:'agy',phase:'审查',time:'12:00',text:'### 问题\n- 缺少 **边界** 用例 `x=0`\n```js\nassert(1)\n```',
+      commands:[{code:0,command:'node -v',tail:'v24'},{code:1,command:'node --test',tail:'1 failed'}]}]});
+  assert.equal(el['flow-link-2'].className,'flow-link returning');
+  assert.match(el['flow-narration'].textContent,/返修/);
+  const md=el.feed.children[0].children[1];
+  assert.equal(md.className,'md-body');
+  assert.equal(md.children[0].children[0],'问题');
+  const cmdGroup=el.feed.children[0].children[2];
+  assert.equal(cmdGroup.className,'cmd-group');
+  assert.match(cmdGroup.children[0].children[1].textContent,/1 条失败/);
+  context.renderQuotaBar('agy',20,'5h/周 剩余 20%');
+  assert.equal(el['agy-quota'].textContent,'5h/周 剩余 20%');
+  assert.equal(el['agy-quota-fill'].className,'quota-fill warn');
+  assert.equal(el['agy-quota-fill'].style.width,'20%');
+  assert.ok(html.includes('data-preset="ml"')&&html.includes('id="cmd-palette"'));
+  context.openPalette();
+  assert.equal(el['cmd-palette'].hidden,false);
+  context.drawPalette('额度');
+  assert.equal(el['cmd-list'].children.length,1);
+});

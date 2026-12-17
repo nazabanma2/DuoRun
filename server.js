@@ -345,6 +345,9 @@ const server=http.createServer(async(req,res)=>{
       case '/models':
         if(offline)throw Error('离线模式不查询 CLI');
         return reply(200,await require('./catalog').catalog(b.provider,b.refresh===true));
+      case '/quota':
+        if(offline)throw Error('离线模式不查询额度');
+        return reply(200,await require('./quota').queryQuota(b.refresh===true));
       case '/pick':{
         if(!win)throw Error('请直接粘贴项目路径');
         if(picking)throw Error('文件夹选择窗口已打开，请在桌面或任务栏查看');

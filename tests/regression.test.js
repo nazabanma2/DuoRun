@@ -4,6 +4,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {clean,isTestCommand,marker,pipeline,codexResult,agyResult,copyProject,copySelectedAsync,listSource,snapshot,shouldIgnore,run,tool}=require('../core');
+const {parseAgyUsage,readCodexQuota}=require('../quota');
 
 const lines=(...items)=>items.map(x=>JSON.stringify(x)).join('\n');
 const msg=text=>({type:'item.completed',item:{type:'agent_message',text}});
@@ -271,4 +272,23 @@ test('copySelectedAsync 与 listSource 仅安全带入指定相对文件且过�
   assert.equal(info.files,2);
   assert.equal(fs.lstatSync(path.join(dst,'baseline.py')).nlink,1);
   assert.equal(fs.existsSync(path.join(dst,'data.bin')),false);
+});
+
+test('parseAgyUsage 与 readCodexQuota 正确解析额度并清理控制序列',t=>{
+  const agy=parseAgyUsage('\x1B[32mspinner\rGemini Models          Five Hour Limit Remaining  76%   2026-12-18 10:00 CST\nGemini Models          Weekly Limit Remaining     92%   2026-12-20 12:00 CST\n');
+  assert.equal(agy.ok,true);
+  assert.equal(agy.gemini.fiveHourRemaining,76);
+  assert.equal(agy.gemini.weeklyRemaining,92);
+  const {d}=temp(t);
+  assert.equal(readCodexQuota(d).ok,false);
+  const sessDir=path.join(d,'.codex','sessions','2026','12');
+  fs.mkdirSync(sessDir,{recursive:true});
+  fs.writeFileSync(path.join(sessDir,'rollout.jsonl'),[
+    JSON.stringify({type:'meta'}),
+    JSON.stringify({payload:{rate_limits:{primary:{used_percent:18.5,resets_at:1797500000},secondary:{used_percent:4}}}})
+  ].join('\n'));
+  const cx=readCodexQuota(d);
+  assert.equal(cx.ok,true);
+  assert.equal(cx.remainingPercent,81.5);
+  assert.equal(cx.secondaryRemainingPercent,96);
 });

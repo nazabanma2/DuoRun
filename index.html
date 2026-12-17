@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.4.3 · 双 AI 协作台</title>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.5.0 · 双 AI 协作台</title>
 <style>
 /* Native iOS-inspired ports from BoardUI 8190cb4 — see BOARDUI.md and BOARDUI-LICENSE.txt. */
 :root{
@@ -438,6 +438,68 @@ button:disabled{cursor:not-allowed;opacity:.45;box-shadow:none}
   width:34%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);
   animation-duration:2.1s;
 }
+.flow-link.returning .flow-fill{width:100%;background:linear-gradient(90deg,var(--warn),var(--indigo))}
+.flow-link.returning .flow-spark{
+  width:46%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),var(--warn),transparent);
+  animation:trackReturn 1.25s cubic-bezier(.4,0,.2,1) infinite;
+}
+.flow-narration{
+  margin:-8px 0 14px;padding:7px 14px;border-radius:12px;font-size:12.5px;
+  color:var(--text-secondary);background:var(--bg-surface);border:1px solid var(--line);
+  display:flex;align-items:center;gap:8px;box-shadow:var(--shadow-xs);
+}
+.flow-narration:empty{display:none}
+/* Quota strip in sidebar */
+.quota-row{grid-column:2;display:grid;gap:3px;margin-top:3px}
+.quota-meta{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--text-muted)}
+.quota-bar{height:4px;border-radius:999px;background:var(--bg-tertiary);overflow:hidden}
+.quota-fill{display:block;height:100%;width:0;border-radius:inherit;background:var(--mint);transition:width .4s ease,background-color .3s ease}
+.quota-fill.warn{background:var(--warn)}
+.quota-fill.low{background:var(--danger)}
+.conn-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:2px}
+.conn-actions button{width:100%;padding:6px 4px;font-size:12px;border-radius:10px}
+/* Presets */
+.preset-bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.preset-btn{
+  padding:5px 10px;border-radius:999px;font-size:12px;font-weight:500;
+  background:var(--bg-secondary);border:1px solid var(--line);color:var(--text-secondary);box-shadow:none;
+}
+.preset-btn:hover:not(:disabled){background:var(--accent-soft);color:var(--accent);border-color:var(--accent-ring)}
+/* Markdown & Command Group */
+.md-body{color:var(--text-primary);font-size:13.5px;line-height:1.68;display:grid;gap:7px;margin:6px 0}
+.md-body h4{margin:4px 0 0;font-size:14px;font-weight:700;color:var(--text-primary)}
+.md-body p{margin:0}
+.md-body ul,.md-body ol{margin:0;padding-left:20px;display:grid;gap:3px}
+.md-code{font:12px/1.55 var(--font-mono);background:var(--bg-code);padding:9px 11px;border-radius:10px;border:1px solid var(--line);overflow:auto;margin:2px 0}
+.cmd-group{margin-top:8px;padding:7px 10px;border-radius:10px;background:var(--bg-secondary);border:1px solid var(--line)}
+.cmd-group summary{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--text-primary)}
+.cmd-pill{padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600}
+.cmd-pill.ok{background:var(--mint-soft);color:var(--c-add)}
+.cmd-pill.fail{background:var(--danger-soft);color:var(--danger)}
+.cmd-list{display:grid;gap:6px;margin-top:8px}
+/* Ctrl+K Command Palette */
+.kbd-btn{font:600 11.5px/18px var(--font-mono);padding:4px 9px;border-radius:9px;background:var(--bg-secondary);border:1px solid var(--line);color:var(--text-secondary)}
+.cmd-mask{
+  position:fixed;inset:0;z-index:11000;background:rgba(0,0,0,.35);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  display:grid;place-items:start center;padding-top:min(14vh,110px);
+}
+.cmd-dialog{
+  width:min(540px,92vw);background:var(--bg-popover);border:1px solid var(--line-strong);
+  border-radius:18px;box-shadow:var(--shadow-dropdown);overflow:hidden;
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  animation:popoverIn .15s cubic-bezier(.22,1,.36,1);
+}
+.cmd-dialog input{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:13px 16px;font-size:14.5px}
+.cmd-dialog input:focus{box-shadow:none;background:transparent}
+.cmd-items{max-height:320px;overflow:auto;padding:6px;display:grid;gap:2px}
+.cmd-item{
+  width:100%;text-align:left;border:0;box-shadow:none;background:transparent;
+  padding:9px 12px;border-radius:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13.5px;
+}
+.cmd-item.selected,.cmd-item:hover{background:var(--accent-soft);color:var(--accent)}
+.cmd-item small{font-size:11.5px;color:var(--text-muted)}
+@keyframes trackReturn{0%{left:104%}100%{left:-42%}}
 @keyframes ringSpin{to{transform:rotate(360deg)}}
 @keyframes trackFlow{0%{left:-42%}100%{left:104%}}
 @keyframes flowHalo{0%{transform:scale(.92);opacity:.65}75%,100%{transform:scale(1.26);opacity:0}}
@@ -699,7 +761,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-primary);font:1
 <header class="topbar"><div class="topbar-inner">
   <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6H7v24h7L26 18 14 6Z" stroke="#58e6ca"/><path d="M23 6l10 12-10 12" stroke="#89aefc"/></svg>DuoRun<span>双 AI 桌面编程协作台</span></div>
   <div class="top-right">
-    <span class="badge" id="ver">本机控制台 · v1.4.3</span>
+    <span class="badge" id="ver">本机控制台 · v1.5.0</span>
+    <button type="button" id="cmd-open" class="kbd-btn" title="快捷命令面板 (Ctrl+K)">⌘K</button>
     <div id="theme-switch" class="segmented" role="radiogroup" aria-label="外观模式">
       <button type="button" role="radio" data-theme="light" aria-checked="true" data-selected="true">浅色</button>
       <button type="button" role="radio" data-theme="dark" aria-checked="false" data-selected="false">深色</button>
@@ -719,9 +782,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-primary);font:1
     <div class="connections">
       <div class="nav-label">本机连接</div>
       <div class="tools">
-        <div class="tool"><span class="icon blue">A</span><div><b>Antigravity</b><br><small>方案设计 · 独立审查</small></div><div class="tool-meta"><span class="status-dot" id="agy-dot" aria-hidden="true"><i></i></span><small id="agy">检测中</small><span class="desk-tag" id="agy-desk"></span></div></div>
-        <div class="tool"><span class="icon">&gt;_</span><div><b>Codex (ChatGPT)</b><br><small>代码实现 · 测试返修</small></div><div class="tool-meta"><span class="status-dot" id="codex-dot" aria-hidden="true"><i></i></span><small id="codex">检测中</small><span class="desk-tag" id="codex-desk"></span></div></div>
-        <button id="detect">重新检测</button>
+        <div class="tool"><span class="icon blue">A</span><div><b>Antigravity</b><br><small>方案设计 · 独立审查</small></div><div class="tool-meta"><span class="status-dot" id="agy-dot" aria-hidden="true"><i></i></span><small id="agy">检测中</small><span class="desk-tag" id="agy-desk"></span></div><div class="quota-row"><div class="quota-meta"><span>额度</span><span id="agy-quota">待检测</span></div><div class="quota-bar"><span class="quota-fill" id="agy-quota-fill"></span></div></div></div>
+        <div class="tool"><span class="icon">&gt;_</span><div><b>Codex (ChatGPT)</b><br><small>代码实现 · 测试返修</small></div><div class="tool-meta"><span class="status-dot" id="codex-dot" aria-hidden="true"><i></i></span><small id="codex">检测中</small><span class="desk-tag" id="codex-desk"></span></div><div class="quota-row"><div class="quota-meta"><span>额度</span><span id="codex-quota">待检测</span></div><div class="quota-bar"><span class="quota-fill" id="codex-quota-fill"></span></div></div></div>
+        <div class="conn-actions"><button id="detect">重新检测</button><button type="button" id="refresh-quota">刷新额度</button></div>
       </div>
     </div>
   </aside>
@@ -734,6 +797,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-primary);font:1
       <li class="flow-link" id="flow-link-2" aria-hidden="true"><span class="flow-track"><span class="flow-fill"></span><span class="flow-spark"></span></span></li>
       <li class="flow-step" id="flow-review"><span class="flow-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg></span><div class="flow-copy"><b>独立审查</b><small>Antigravity</small></div><span class="flow-tag" id="flow-review-tag">待开始</span></li>
     </ol>
+    <p id="flow-narration" class="flow-narration" role="status" aria-live="polite"></p>
     <div id="purge-status" role="status"></div>
     <div id="error" role="alert"></div>
     <div id="notice"></div>
@@ -750,6 +814,12 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-primary);font:1
           <div id="source-browser" class="src-browser" hidden></div>
         </div>
         <div class="row" style="margin:16px 0 7px"><b>任务目标</b><div class="chips"><small id="char-count">0 / 3000</small><button id="example" class="link-btn">填入示例</button></div></div>
+        <div class="preset-bar" id="preset-bar">
+          <button type="button" class="preset-btn" data-preset="dev">代码开发与测试</button>
+          <button type="button" class="preset-btn" data-preset="ml">机器学习实验迭代</button>
+          <button type="button" class="preset-btn" data-preset="bug">Bug 定位与修复</button>
+          <button type="button" class="preset-btn" data-preset="audit">只读代码审查</button>
+        </div>
         <textarea id="task" maxlength="3000" rows="5" aria-label="任务目标" placeholder="描述你想实现的功能、技术约束，以及明确的完成与测试验收标准。"></textarea>
       </div>
 
@@ -825,4 +895,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-primary);font:1
   </div>
 </div>
 <div class="foot muted">正式协作在 DuoRun-Projects 的独立副本中运行。请仅选择可信项目，先备份并移除敏感资料。阶段后暂停会等待当前阶段结束，停止会取消当前任务。运行期间请保留启动窗口。</div>
-</main><script src="/ui.js"></script></body></html>
+</main>
+<div id="cmd-palette" class="cmd-mask" hidden>
+  <div class="cmd-dialog" role="dialog" aria-modal="true" aria-label="快捷命令面板">
+    <input type="text" id="cmd-input" placeholder="输入命令或搜索任务…（↑↓ 选择，Enter 执行，Esc 关闭）" autocomplete="off">
+    <div id="cmd-list" class="cmd-items" role="listbox"></div>
+  </div>
+</div>
+<script src="/ui.js"></script></body></html>

@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),key=location.hash.slice(1)||sessionStorage.duokey;
 if(key){sessionStorage.duokey=key;history.replaceState(null,'','/')}
-let lastStamp='',lastHist='',lastChg='',polling=false,version=0,authBlocked=false,currentProjectDir='';
+let lastStamp='',lastHist='',lastChg='',polling=false,version=0,authBlocked=false,currentProjectDir='',quotaStarted=false,lastJobs=[];
 const THEME_KEY='duorun-theme';
 let themeMode='light';
 function resolveDark(mode){
@@ -208,7 +208,11 @@ function compose(){
   $('compose').hidden=false;$('detail').hidden=true;
   $('confirm').checked=false;
   const wf=$('workflow');
-  if(wf?.dataset){wf.dataset.step='';wf.dataset.state='idle'}
+  if(wf){
+    if(wf.dataset){wf.dataset.step='';wf.dataset.state='idle'}
+    const nar=$('flow-narration');
+    if(nar)nar.textContent='';
+  }
   for(const step of ['plan','work','review']){
     const item=$('flow-'+step),tag=$('flow-'+step+'-tag');
     if(item){item.className='flow-step';item.setAttribute?.('aria-current','false')}
@@ -367,6 +371,137 @@ function historyActions(j,archived,primary){
   box.append(trigger,actions);
   return box;
 }
+function inlineMd(parent,line){
+  const re=/(`[^`\n]+`|\*\*[^*\n]+\*\*)/g;
+  let last=0,m;
+  while((m=re.exec(line))!==null){
+    if(m.index>last)parent.append(line.slice(last,m.index));
+    const tok=m[0];
+    if(tok.startsWith('`'))parent.append(node('code',tok.slice(1,-1)));
+    else parent.append(node('strong',tok.slice(2,-2)));
+    last=m.index+tok.length;
+  }
+  if(last<line.length)parent.append(line.slice(last));
+}
+function renderMarkdown(text){
+  const src=String(text||'');
+  if(!/(?:```|^\s{0,3}#{1,4}\s|^\s*[-*]\s|^\s*\d+\.\s|\*\*[^*\n]+\*\*|`[^`\n]+`)/m.test(src))
+    return node('pre',src);
+  const root=node('div','','md-body');
+  const lines=src.replace(/\r\n?/g,'\n').split('\n');
+  let i=0;
+  while(i<lines.length){
+    const line=lines[i];
+    if(line.trim().startsWith('```')){
+      const buf=[];i++;
+      while(i<lines.length&&!lines[i].trim().startsWith('```')){buf.push(lines[i]);i++}
+      if(i<lines.length)i++;
+      root.append(node('pre',buf.join('\n'),'md-code'));
+      continue;
+    }
+    const h=line.match(/^\s{0,3}#{1,4}\s+(.+)$/);
+    if(h){const el=node('h4');inlineMd(el,h[1]);root.append(el);i++;continue}
+    if(/^\s*[-*]\s+/.test(line)){
+      const ul=node('ul');
+      while(i<lines.length&&/^\s*[-*]\s+/.test(lines[i])){
+        const li=node('li');inlineMd(li,lines[i].replace(/^\s*[-*]\s+/,''));ul.append(li);i++;
+      }
+      root.append(ul);continue;
+    }
+    if(/^\s*\d+\.\s+/.test(line)){
+      const ol=node('ol');
+      while(i<lines.length&&/^\s*\d+\.\s+/.test(lines[i])){
+        const li=node('li');inlineMd(li,lines[i].replace(/^\s*\d+\.\s+/,''));ol.append(li);i++;
+      }
+      root.append(ol);continue;
+    }
+    if(!line.trim()){i++;continue}
+    const p=node('p');
+    const segs=[];
+    while(i<lines.length&&lines[i].trim()&&!lines[i].trim().startsWith('```')&&!/^\s{0,3}#{1,4}\s|^\s*[-*]\s|^\s*\d+\.\s/.test(lines[i])){
+      segs.push(lines[i]);i++;
+    }
+    inlineMd(p,segs.join('\n'));
+    root.append(p);
+  }
+  return root;
+}
+function renderCommands(cmds){
+  const d=node('details','','cmd-group'),sum=node('summary');
+  const failCount=cmds.filter(x=>x.code!==0).length;
+  sum.append(node('span',`命令记录（共 ${cmds.length} 条）`));
+  sum.append(node('span',failCount?`${failCount} 条失败`:'全部通过','cmd-pill '+(failCount?'fail':'ok')));
+  const list=node('div','','cmd-list');
+  for(const x of cmds)list.append(node('pre','['+x.code+'] '+x.command+'\n'+x.tail,'cmd-pre'));
+  d.append(sum,list);
+  return d;
+}
+function renderQuotaBar(prefix,pct,label){
+  const txt=$(prefix+'-quota'),fill=$(prefix+'-quota-fill');
+  if(txt)txt.textContent=label;
+  if(fill){
+    const v=typeof pct==='number'&&Number.isFinite(pct)?Math.max(0,Math.min(100,pct)):0;
+    fill.style.width=v+'%';
+    fill.className='quota-fill'+(typeof pct==='number'?(v<=10?' low':v<=30?' warn':''):'');
+  }
+}
+async function loadQuota(refresh=false){
+  try{
+    const r=await fetch('/quota',{method:'POST',headers:{'X-DuoRun':key||'','Content-Type':'application/json'},body:JSON.stringify({refresh})});
+    const q=await r.json();
+    if(!r.ok)throw Error(q.error||'查询失败');
+    const agyPct=q.agy?.gemini?.fiveHourRemaining??q.agy?.gemini?.weeklyRemaining;
+    const agyLabel=typeof agyPct==='number'?`5h/周 剩余 ${agyPct}%`:(q.agy?.error||'暂无数据');
+    renderQuotaBar('agy',agyPct,agyLabel);
+    const cxPct=q.codex?.remainingPercent??q.codex?.secondaryRemainingPercent;
+    const cxLabel=typeof cxPct==='number'?`剩余 ${cxPct}%`:(q.codex?.error||'暂无采样');
+    renderQuotaBar('codex',cxPct,cxLabel);
+  }catch{
+    renderQuotaBar('agy',null,'暂不可用');
+    renderQuotaBar('codex',null,'暂不可用');
+  }
+}
+const PRESETS={
+  dev:'实现以下功能，保持零外部依赖与清晰模块化，并在最后一次修改后运行完整测试验证边界条件：',
+  ml:'在现有实验成果基础上推进一轮可复现迭代。请先查阅历史实验记录与评分基线，优先尝试低成本高收益改进，并保留验证证据；若无提升则保留最佳方案并说明原因。',
+  bug:'定位以下问题的根本原因并实施最小化修复，同时补充回归测试防止复发：',
+  audit:'仅执行只读代码审查（不修改业务代码），输出结构化问题清单（按严重程度分级）、测试覆盖评估及可执行改进建议。'
+};
+let paletteIdx=0,paletteItems=[];
+function closePalette(){
+  const p=$('cmd-palette');
+  if(p)p.hidden=true;
+}
+function drawPalette(q=''){
+  const list=$('cmd-list');
+  if(!list)return;
+  const term=q.trim().toLowerCase();
+  const base=[
+    {label:'＋ 新建任务',hint:'Ctrl+N',run:()=>$('new-job')?.click()},
+    {label:'▶ 运行模拟演示',hint:'离线体验',run:()=>$('demo')?.click()},
+    {label:'↻ 重新检测本机 CLI',hint:'agy / codex',run:()=>$('detect')?.click()},
+    {label:'⚡ 刷新本机额度',hint:'usage / 会话',run:()=>loadQuota(true)},
+    {label:'☀ 切换浅色外观',hint:'iOS Light',run:()=>applyTheme('light')},
+    {label:'☾ 切换深色外观',hint:'iOS Dark',run:()=>applyTheme('dark')},
+    {label:'◐ 外观跟随系统',hint:'Auto',run:()=>applyTheme('auto')},
+    ...lastJobs.slice(0,8).map(j=>({label:'任务 · '+j.title,hint:j.phase,run:()=>{selected=j.id;$('detail').hidden=true;api('state',{id:j.id})}}))
+  ];
+  paletteItems=term?base.filter(x=>x.label.toLowerCase().includes(term)||x.hint.toLowerCase().includes(term)):base;
+  if(paletteIdx>=paletteItems.length)paletteIdx=0;
+  list.replaceChildren();
+  paletteItems.forEach((it,idx)=>{
+    const btn=node('button','','cmd-item'+(idx===paletteIdx?' selected':''));
+    btn.type='button';
+    btn.append(node('span',it.label),node('small',it.hint));
+    btn.onclick=()=>{closePalette();it.run()};
+    list.append(btn);
+  });
+}
+function openPalette(){
+  const p=$('cmd-palette'),inp=$('cmd-input');
+  if(!p||!inp)return;
+  paletteIdx=0;inp.value='';p.hidden=false;drawPalette('');inp.focus();
+}
 function render(s){
   if(s.jobs){
     if(!catalogStarted&&typeof s.offline==='boolean'){
@@ -377,7 +512,13 @@ function render(s){
           drawPicker('model',k);drawPicker('resume',k);
         }else loadCatalog(k,false);
       }
+      if(!quotaStarted){
+        quotaStarted=true;
+        if(s.offline){renderQuotaBar('agy',null,'离线模式');renderQuotaBar('codex',null,'离线模式')}
+        else loadQuota(false);
+      }
     }
+    lastJobs=s.jobs||[];
     for(const k of ['agy','codex']){
       const c=catalogs[k];
       if(c.at&&!c.loading&&!c.error&&Date.now()-c.at>=300000&&c.expired!==c.at){
@@ -505,9 +646,21 @@ function render(s){
     item.setAttribute?.('aria-current',step===active?'step':'false');
     if(tag)tag.textContent=label;
   }
-  const l1=$('flow-link-1'),l2=$('flow-link-2');
+  const l1=$('flow-link-1'),l2=$('flow-link-2'),returning=active==='work'&&/^Codex · 返修/.test(s.phase||'');
   if(l1)l1.className='flow-link'+(doneSet.has('plan')?' done':active==='plan'?' active':'');
-  if(l2)l2.className='flow-link'+(doneSet.has('work')?' done':active==='work'?' active':'');
+  if(l2)l2.className='flow-link'+(returning?' returning':doneSet.has('work')?' done':active==='work'?' active':'');
+  const nar=$('flow-narration');
+  if(nar){
+    nar.textContent=
+      s.blocked?'队列因额度不足已挂起，恢复额度或更换模型后可继续。':
+      pausedStep?`已在「${({plan:'方案规划',work:'开发与测试',review:'独立审查'})[pausedStep]}」前暂停，点击「继续任务」从当前阶段接续。`:
+      finished?'全部阶段已完成并验收通过，可在下方查看变更清单或直接打开桌面端。':
+      active==='plan'?'Antigravity 正在只读分析目录结构并制定开发与验收方案…':
+      returning?'独立审查提出返修意见，已回传 Codex 在独立工作区内修复并重测…':
+      active==='work'?'Codex 正在独立工作区内编写代码并执行本地验证测试…':
+      active==='review'?'Antigravity 正在只读核对实际文件变更与测试退出码…':
+      viewing&&s.phase==='排队中'?'任务已进入串行队列，等待前序任务完成后自动启动…':'';
+  }
   $('stage').textContent=(s.demo?'模拟 · ':'')+s.phase+(s.paused&&s.phase!=='已暂停'?'（即将暂停）':'');
   $('count').textContent=s.limit?s.calls+' / '+s.limit+' 次':'';
   $('progress').value=['审查通过','演示结束'].includes(s.phase)?1:Math.min(1,s.calls/(s.limit||1));
@@ -540,15 +693,8 @@ function render(s){
     const label=({agy:'Antigravity · ',codex:'Codex · ',system:''})[e.who]+e.phase;
     const meta=e.usageText?`${e.usageText} · ${e.time}`:e.time;
     head.append(node('b',label),node('small',meta));
-    div.append(head,node('pre',e.text));
-    if(e.commands?.length){
-      const d=node('details');
-      d.append(
-        node('summary','查看命令记录（'+e.commands.length+'）'),
-        node('pre',e.commands.map(x=>'['+x.code+'] '+x.command+'\n'+x.tail).join('\n\n'),'cmd-pre')
-      );
-      div.append(d);
-    }
+    div.append(head,renderMarkdown(e.text));
+    if(e.commands?.length)div.append(renderCommands(e.commands));
     box.append(div);
   }
   if(s.running&&s.live){
@@ -638,6 +784,37 @@ $('folder').onclick=()=>api('open');
 $('open-agy').onclick=()=>api('open-agy');
 $('open-codex').onclick=()=>api('open-codex');
 for(const action of ['stop','detect'])$(action).onclick=()=>api(action);
+if($('refresh-quota'))$('refresh-quota').onclick=()=>loadQuota(true);
+for(const btn of $('preset-bar')?.children||[]){
+  btn.onclick=()=>{
+    const k=btn.dataset?.preset;
+    if(!PRESETS[k])return;
+    $('task').value=PRESETS[k];
+    updateCharCount();
+    if(k==='ml'&&cleanPath($('source').value)&&$('source-mode')&&!$('source-mode').children?.[1]?.disabled){
+      $('source-mode').value='reference';
+      syncRefMode();
+    }
+    $('task').focus();
+  };
+}
+if($('cmd-open'))$('cmd-open').onclick=openPalette;
+if($('cmd-palette'))$('cmd-palette').onclick=e=>{if(e.target===$('cmd-palette'))closePalette()};
+if($('cmd-input')){
+  $('cmd-input').oninput=()=>drawPalette($('cmd-input').value);
+  $('cmd-input').onkeydown=e=>{
+    if(e.key==='Escape'){e.preventDefault();closePalette()}
+    else if(e.key==='ArrowDown'){e.preventDefault();if(paletteItems.length){paletteIdx=(paletteIdx+1)%paletteItems.length;drawPalette($('cmd-input').value)}}
+    else if(e.key==='ArrowUp'){e.preventDefault();if(paletteItems.length){paletteIdx=(paletteIdx-1+paletteItems.length)%paletteItems.length;drawPalette($('cmd-input').value)}}
+    else if(e.key==='Enter'&&paletteItems[paletteIdx]){e.preventDefault();const fn=paletteItems[paletteIdx].run;closePalette();fn()}
+  };
+}
+document.addEventListener?.('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==='k'){
+    e.preventDefault();
+    if($('cmd-palette')?.hidden)openPalette();else closePalette();
+  }
+});
 
 async function poll(){
   if(polling||authBlocked)return;
