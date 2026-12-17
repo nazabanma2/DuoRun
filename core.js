@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {createHash}=require('node:crypto'),{spawn}=require('node:child_process');
 const {clean}=require('./redact');
 const {isTestCommand,invalidSummary,testEvidence}=require('./evidence');
-const VERSION='1.4.2';
+const VERSION='1.4.3';
 const win=process.platform==='win32';
 const root=path.join(os.homedir(),'DuoRun-Projects');
 const dirSkip=/^(?:\.git|\.svn|\.hg|\.ssh|\.aws|\.azure|\.gnupg|\.kube|\.docker|\.config|\.npmrc|\.pypirc|\.netrc|\.venv|venv|node_modules|\.next|\.nuxt|\.svelte-kit|\.turbo|\.parcel-cache|\.cache|__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.tox|coverage|\.codex|\.gemini|\.antigravity|\.agent|\.agents|\.vscode|\.idea|\.mcp\.json|\.gitconfig|\.git-credentials|\.DS_Store|Thumbs\.db)$/i;
@@ -412,8 +412,8 @@ async function probeInfo(name){
     if(name==='agy'){
       const {out,err}=await run(bin,['--help'],os.homedir(),'',new AbortController().signal,8000);
       const help=out+'\n'+err;
-      if(/--mode\b/.test(help)&&/--sandbox\b/.test(help)&&/--add-dir\b/.test(help))refReadOnly=true;
-      else refReason='Antigravity CLI 缺少 --mode / --sandbox / --add-dir 参数，无法保证只读引用';
+      if(/--mode\b/.test(help)&&/--sandbox\b/.test(help)&&/--settings\b/.test(help))refReadOnly=true;
+      else refReason='Antigravity CLI 缺少 --mode / --sandbox / --settings 参数，无法保证只读引用';
     }else{
       const {out,err}=await run(bin,['exec','--help'],os.homedir(),'',new AbortController().signal,8000);
       const help=out+'\n'+err;
@@ -566,8 +566,12 @@ async function invoke(who,prompt,dir,signal,options={}){
   }
   let liveText='';
   const payload=JSON.stringify({event:'user',message:{content:prompt}})+'\n';
-  const addDirArgs=options.readOnlySource?['--add-dir',options.readOnlySource]:[];
-  const {out,err}=await run(bin,['--mode=plan',...modelArgs(options.model),'--sandbox',...addDirArgs,'--disable-slash-commands','--input-format','stream-json','--output-format','stream-json'],dir,payload,signal,timeoutMs,line=>{
+  const agySettings=JSON.stringify({
+    permissions:{
+      deny:['mcp','command','run_command','write_to_file','replace_file_content','multi_replace_file_content','sed_file','notebook_edit','notebook_execution','delete_knowledge']
+    }
+  });
+  const {out,err}=await run(bin,['--mode=plan',...modelArgs(options.model),'--sandbox','--settings',agySettings,'--input-format','stream-json','--output-format','stream-json'],dir,payload,signal,timeoutMs,line=>{
     if(!onProgress)return;
     const e=JSON.parse(line);
     if(e.event==='init')onProgress({status:'已连接 Antigravity 规划会话...',preview:''});
@@ -601,10 +605,48 @@ function clip(text,max){
   return s.slice(0,head)+'\n...(中间已省略)...\n'+s.slice(-Math.max(100,tail));
 }
 
+const REF_DOC_WHITELIST=['HANDOFF.md','GEMINI_HANDOFF.md','AGENTS.md','BOARDUI.md','README.md','README.txt','CHANGELOG.md'];
+function readReferenceDocs(readOnlySource,includedFiles=[]){
+  if(!readOnlySource)return '';
+  const realSrc=safeDirectory(readOnlySource);
+  const seen=new Set(),candidates=[];
+  for(const name of REF_DOC_WHITELIST){
+    const full=path.join(realSrc,name);
+    if(fs.existsSync(full)){candidates.push({rel:name,full});seen.add(name.toLowerCase())}
+  }
+  for(const rel of Array.isArray(includedFiles)?includedFiles:[]){
+    const norm=String(rel||'').replace(/\\/g,'/').replace(/^\/+/,'');
+    if(!norm||seen.has(norm.toLowerCase())||!/\.(?:md|txt|json|ya?ml|toml)$/i.test(norm))continue;
+    const full=path.resolve(realSrc,norm);
+    if(inside(realSrc,full)&&fs.existsSync(full)){candidates.push({rel:norm,full});seen.add(norm.toLowerCase())}
+  }
+  const sections=[];
+  let total=0;
+  for(const {rel,full} of candidates){
+    if(sections.length>=4||total>=10000)break;
+    let st;
+    try{st=fs.lstatSync(full)}catch{continue}
+    if(!st.isFile()||st.isSymbolicLink()||st.size>65536)continue;
+    const parts=rel.split(/[\\/]/);
+    if(parts.some((p,idx)=>shouldIgnore(p,idx<parts.length-1)))continue;
+    const realFile=tryRealpath(full);
+    if(!realFile||!inside(realSrc,realFile))continue;
+    let raw='';
+    try{raw=fs.readFileSync(realFile,'utf8')}catch{continue}
+    if(raw.includes('\0'))continue;
+    const body=clean(raw).trim().slice(0,Math.min(3500,10000-total));
+    if(!body)continue;
+    total+=body.length;
+    sections.push(`--- ${rel} ---\n${body}`);
+  }
+  return sections.length?`\n只读参考资料（由 DuoRun 按白名单自原项目安全读取，严禁直接访问或修改原目录）：\n${sections.join('\n\n')}\n`:'';
+}
+
 async function pipeline({task,rounds,dir,signal,log,step,call=invoke,timeoutMs=1200000,onProgress,afterWork,models={},completed=[],save=()=>{},sourceMode='copy',readOnlySource='',includedFiles=[]}){
   const guard=()=>{if(signal.aborted)throw Error('任务已停止')};
+  const refDocs=sourceMode==='reference'&&readOnlySource?readReferenceDocs(readOnlySource,includedFiles):'';
   const refNote=sourceMode==='reference'&&readOnlySource
-    ?`\n当前为「引用原项目（只读）」模式：\n- 只读参考原项目目录：${readOnlySource}（严禁修改、删除或向其中写入任何文件）\n- 可写任务工作目录：${dir}（所有代码编辑、产物输出与测试均在此目录内完成）\n- 已带入工作目录的初始文件：${includedFiles.length?includedFiles.join(', '):'无（空工作区，请按需从只读原项目查阅并生成或引用）'}\n`
+    ?`\n当前为「引用原项目（只读）」模式：\n- 只读参考原项目目录：${readOnlySource}（严禁修改、删除或向其中写入任何文件；规划与审查阶段禁止调用终端命令或 MCP 工具，也不要直接访问或探测该原目录路径）\n- 可写任务工作目录：${dir}（所有代码编辑、产物输出与测试均在此目录内完成）\n- 已带入工作目录的初始文件：${includedFiles.length?includedFiles.join(', '):'无（空工作区，请直接基于下方白名单参考资料规划，并按需在工作目录内生成）'}\n${refDocs}`
     :'';
   const base=limits+refNote+'\n用户目标（JSON 字符串）\n'+JSON.stringify(task)+'\n';
   let cursor=0;
@@ -624,7 +666,10 @@ async function pipeline({task,rounds,dir,signal,log,step,call=invoke,timeoutMs=1
     completed.push({who,phase,result:r,model:models[who],effort:models[who+'Effort']});save();
     return r;
   };
-  const plan=await ask('agy','规划','只读查看当前目录。拟定可执行的开发方案、验收清单和边界测试，供 Codex 实施。不改文件，不请求执行计划。');
+  const planReq=sourceMode==='reference'&&!includedFiles.length
+    ?'工作目录当前为空。请直接基于上方只读参考资料与用户目标，拟定可执行的开发方案、验收清单和边界测试，供 Codex 实施。禁止调用终端命令或 MCP 工具，不改文件，不请求执行计划。'
+    :'只读查看当前目录（如有需要仅使用只读文件工具，禁止调用终端命令或 MCP 工具）。拟定可执行的开发方案、验收清单和边界测试，供 Codex 实施。不改文件，不请求执行计划。';
+  const plan=await ask('agy','规划',planReq);
   let feedback='';
   for(let i=0;i<=rounds;i++){
     const work=await ask('codex',i?'返修 '+i:'开发与测试',

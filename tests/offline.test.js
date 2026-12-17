@@ -99,7 +99,8 @@ test('真实本地子进程、stdin、事件流、一次返修、历史接力、
     assert.match(c.prompt,/离线交接/);
     assert.doesNotMatch(c.args.join(' '),/离线交接|FAKE_|dangerously|full-access|--add-dir|--trust/);
     if(c.role==='agy'){
-      for(const flag of ['--mode=plan','--sandbox','--disable-slash-commands','--input-format','--output-format','stream-json'])assert.ok(c.args.includes(flag),flag);
+      for(const flag of ['--mode=plan','--sandbox','--settings','--input-format','--output-format','stream-json'])assert.ok(c.args.includes(flag),flag);
+      assert.equal(c.args.includes('--disable-slash-commands'),false);
       for(const flag of ['--input-format','--output-format'])assert.equal(c.args[c.args.indexOf(flag)+1],'stream-json');
     }else{
       for(const flag of ['exec','--json','--ephemeral','--sandbox','workspace-write'])assert.ok(c.args.includes(flag));
@@ -547,7 +548,7 @@ test('引用原项目（只读）支持超 250 MiB 大项目、按需带入、�
   t.after(()=>fs.rmSync(src,{recursive:true,force:true}));
   fs.mkdirSync(path.join(src,'history'));
   fs.writeFileSync(path.join(src,'baseline.py'),'score = 0.81\n');
-  fs.writeFileSync(path.join(src,'history','exp1.md'),'best = 0.81\n');
+  fs.writeFileSync(path.join(src,'HANDOFF.md'),'MOCK_REF_HISTORY_TOKEN_v143\n');
   const big=path.join(src,'dataset.bin');
   fs.writeFileSync(big,'');fs.truncateSync(big,260*1024*1024);
 
@@ -578,12 +579,12 @@ test('引用原项目（只读）支持超 250 MiB 大项目、按需带入、�
   const traces=b.trace().filter(x=>x.role&&x.stage);
   const agyPlan=traces.find(x=>x.role==='agy'&&x.stage==='plan');
   const codexWork=traces.find(x=>x.role==='codex'&&x.stage==='work');
-  assert.ok(agyPlan.args.includes('--add-dir')&&agyPlan.args.includes(src));
-  assert.ok(agyPlan.args.includes('--mode=plan')&&agyPlan.args.includes('--sandbox'));
+  assert.equal(agyPlan.args.includes('--add-dir'),false);
+  assert.ok(agyPlan.args.includes('--mode=plan')&&agyPlan.args.includes('--sandbox')&&agyPlan.args.includes('--settings'));
   assert.equal(codexWork.args.includes('--add-dir'),false);
   assert.ok(codexWork.args.includes('--sandbox')&&codexWork.args.includes('workspace-write'));
   assert.equal(codexWork.cwd,done.projectDir);
-  assert.ok(agyPlan.prompt.includes(src)&&codexWork.prompt.includes('baseline.py'));
+  assert.ok(agyPlan.prompt.includes(src)&&agyPlan.prompt.includes('MOCK_REF_HISTORY_TOKEN_v143')&&codexWork.prompt.includes('baseline.py'));
 
   // 3. 归档并彻底删除后，任务目录被清理，原项目与大文件完好无损
   const rec=recordRef((await b.api('state')).jobs.find(x=>x.id===done.id));
@@ -594,7 +595,7 @@ test('引用原项目（只读）支持超 250 MiB 大项目、按需带入、�
   await b.api('purge',{...archRef,archived:true,confirm:true,ticket:p.ticket});
   assert.equal(fs.existsSync(done.dir),false);
   assert.equal(fs.readFileSync(path.join(src,'baseline.py'),'utf8'),'score = 0.81\n');
-  assert.equal(fs.readFileSync(path.join(src,'history','exp1.md'),'utf8'),'best = 0.81\n');
+  assert.equal(fs.readFileSync(path.join(src,'HANDOFF.md'),'utf8'),'MOCK_REF_HISTORY_TOKEN_v143\n');
   assert.equal(fs.statSync(big).size,260*1024*1024);
 
   // 4. 当某一侧 CLI 缺少只读沙箱能力时，明确禁用并报错，不静默降级
