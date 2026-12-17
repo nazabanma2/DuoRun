@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {createHash}=require('node:crypto'),{spawn}=require('node:child_process');
 const {clean}=require('./redact');
 const {isTestCommand,invalidSummary,testEvidence}=require('./evidence');
-const VERSION='1.5.1';
+const VERSION='1.5.2';
 const win=process.platform==='win32';
 const root=path.join(os.homedir(),'DuoRun-Projects');
 const dirSkip=/^(?:\.git|\.svn|\.hg|\.ssh|\.aws|\.azure|\.gnupg|\.kube|\.docker|\.config|\.npmrc|\.pypirc|\.netrc|\.venv|venv|node_modules|\.next|\.nuxt|\.svelte-kit|\.turbo|\.parcel-cache|\.cache|__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.tox|coverage|\.codex|\.gemini|\.antigravity|\.agent|\.agents|\.vscode|\.idea|\.mcp\.json|\.gitconfig|\.git-credentials|\.DS_Store|Thumbs\.db)$/i;

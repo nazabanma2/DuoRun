@@ -350,5 +350,6 @@ test('Markdown 渲染、命令失败计数折叠、返修回传旁白、预设�
   context.drawPalette('额度');
   assert.equal(el['cmd-list'].children.length,1);
   assert.ok(html.includes('id="bg-wave"')&&html.includes('bg-aurora')&&html.includes('rbSheen'));
+  assert.ok(html.includes('id="gemini-brand"')&&html.includes('viewBox="0 0 24 23.787"'));
   assert.doesNotThrow(()=>context.initAmbientMotion());
 });

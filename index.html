@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.5.1 · 双 AI 协作台</title>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.5.2 · 双 AI 协作台</title>
 <style>
 /* Native iOS-inspired ports from BoardUI 8190cb4 — see BOARDUI.md and BOARDUI-LICENSE.txt. */
 :root{
@@ -310,7 +310,8 @@ button:disabled{cursor:not-allowed;opacity:.45;box-shadow:none}
   grid-row:1/3;height:32px;width:32px;border-radius:9px;display:grid;place-items:center;
   background:var(--mint-soft);color:var(--c-add);font:700 14px var(--font-mono);
 }
-.connections .tool .icon.blue{background:var(--indigo-soft);color:var(--indigo)}
+.connections .tool .icon svg{width:20px;height:20px;display:block}
+.connections .tool .icon.blue{background:var(--bg-surface);border:1px solid var(--line)}
 .connections .tool>div:first-of-type small{display:none}
 .connections .tool b{font-size:13px;font-weight:600}
 .connections .tool-meta{grid-column:2;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -756,8 +757,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-primary);font:1
   .actions button{flex:1 1 110px}
 }
 /* Ambient Dot-Wave Backdrop, Aurora, Spotlight & Sheen Motion (inspired by Triad Studio) */
-.bg-wave{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.24}
-html.dark .bg-wave{filter:invert(1);opacity:.20}
+.bg-wave{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.34}
+html.dark .bg-wave{filter:invert(1);opacity:.28}
 .bg-aurora{
   position:fixed;inset:0;z-index:0;pointer-events:none;
   background:
@@ -810,7 +811,7 @@ aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-p
 <header class="topbar"><div class="topbar-inner">
   <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6H7v24h7L26 18 14 6Z" stroke="#58e6ca"/><path d="M23 6l10 12-10 12" stroke="#89aefc"/></svg>DuoRun<span>双 AI 桌面编程协作台</span></div>
   <div class="top-right">
-    <span class="badge" id="ver">本机控制台 · v1.5.1</span>
+    <span class="badge" id="ver">本机控制台 · v1.5.2</span>
     <button type="button" id="cmd-open" class="kbd-btn" title="快捷命令面板 (Ctrl+K)">⌘K</button>
     <div id="theme-switch" class="segmented" role="radiogroup" aria-label="外观模式">
       <button type="button" role="radio" data-theme="light" aria-checked="true" data-selected="true">浅色</button>
@@ -831,8 +832,9 @@ aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-p
     <div class="connections">
       <div class="nav-label">本机连接</div>
       <div class="tools">
-        <div class="tool"><span class="icon blue">A</span><div><b>Antigravity</b><br><small>方案设计 · 独立审查</small></div><div class="tool-meta"><span class="status-dot" id="agy-dot" aria-hidden="true"><i></i></span><small id="agy">检测中</small><span class="desk-tag" id="agy-desk"></span></div><div class="quota-row"><div class="quota-meta"><span>额度</span><span id="agy-quota">待检测</span></div><div class="quota-bar"><span class="quota-fill" id="agy-quota-fill"></span></div></div></div>
-        <div class="tool"><span class="icon">&gt;_</span><div><b>Codex (ChatGPT)</b><br><small>代码实现 · 测试返修</small></div><div class="tool-meta"><span class="status-dot" id="codex-dot" aria-hidden="true"><i></i></span><small id="codex">检测中</small><span class="desk-tag" id="codex-desk"></span></div><div class="quota-row"><div class="quota-meta"><span>额度</span><span id="codex-quota">待检测</span></div><div class="quota-bar"><span class="quota-fill" id="codex-quota-fill"></span></div></div></div>
+        <!-- Official Gemini & OpenAI/ChatGPT brand marks from @lobehub/icons-static-svg (MIT) -->
+        <div class="tool"><span class="icon blue" aria-hidden="true"><svg viewBox="1 1 22 22"><defs><linearGradient id="gemini-brand" x2="95%" y2="65%"><stop stop-color="#ea4335"/><stop offset=".29" stop-color="#fbbc04"/><stop offset=".47" stop-color="#34a853"/><stop offset=".7" stop-color="#4285f4"/></linearGradient></defs><path fill="url(#gemini-brand)" d="M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z"/></svg></span><div><b>Antigravity</b><br><small>方案设计 · 独立审查</small></div><div class="tool-meta"><span class="status-dot" id="agy-dot" aria-hidden="true"><i></i></span><small id="agy">检测中</small><span class="desk-tag" id="agy-desk"></span></div><div class="quota-row"><div class="quota-meta"><span>额度</span><span id="agy-quota">待检测</span></div><div class="quota-bar"><span class="quota-fill" id="agy-quota-fill"></span></div></div></div>
+        <div class="tool"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 23.787" fill="currentColor" fill-rule="evenodd"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"/></svg></span><div><b>Codex (ChatGPT)</b><br><small>代码实现 · 测试返修</small></div><div class="tool-meta"><span class="status-dot" id="codex-dot" aria-hidden="true"><i></i></span><small id="codex">检测中</small><span class="desk-tag" id="codex-desk"></span></div><div class="quota-row"><div class="quota-meta"><span>额度</span><span id="codex-quota">待检测</span></div><div class="quota-bar"><span class="quota-fill" id="codex-quota-fill"></span></div></div></div>
         <div class="conn-actions"><button id="detect">重新检测</button><button type="button" id="refresh-quota">刷新额度</button></div>
       </div>
     </div>

@@ -817,7 +817,10 @@ document.addEventListener?.('keydown',e=>{
 });
 
 function initAmbientMotion(){
+  let mx=0,my=0,tx=0,ty=0;
   document.addEventListener?.('pointermove',e=>{
+    const w=globalThis.innerWidth||1200,h=globalThis.innerHeight||800;
+    tx=(e.clientX/w-.5)*.08;ty=(e.clientY/h-.5)*.06;
     const card=e.target?.closest?.('.task-fields,.settings-block,.launch-block,.detail-head,.stage-panel,.result-actions,.log-panel,.flow-step,.preset-btn');
     if(!card?.getBoundingClientRect)return;
     const r=card.getBoundingClientRect();
@@ -829,6 +832,7 @@ function initAmbientMotion(){
   if(!canvas||!ctx)return;
   let raf=0,t0=0;
   const draw=time=>{
+    mx+=(tx-mx)*.06;my+=(ty-my)*.06;
     const dpr=Math.min(2,globalThis.devicePixelRatio||1);
     const w=globalThis.innerWidth||1200,h=globalThis.innerHeight||800;
     if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
@@ -836,19 +840,19 @@ function initAmbientMotion(){
     }
     ctx.setTransform(dpr,0,0,dpr,0,0);
     const {sin,cos,PI}=Math;
-    const pitch=Math.max(6.8,w/195),span=Math.min(h*.55,w*.40),top=(h-span)*.72;
+    const pitch=Math.max(7,w/185),span=Math.min(h*.58,w*.42),top=(h-span)*.70;
     const rows=Math.max(24,Math.round(span*.60/pitch));
     ctx.clearRect(0,0,w,h);ctx.fillStyle='#1d2433';
     for(let row=0;row<=rows;row++){
-      const z=row/rows,step=pitch*(.88+.20*z),rad=pitch*(.07+.17*z);
-      const ang=time*.22+z*4.8,center=.5+.02*sin(ang)+.01*cos(2*ang-time*.1);
+      const z=row/rows,step=pitch*(.88+.20*z),rad=pitch*(.075+.18*z);
+      const ang=time*.85+z*4.8,center=.5+mx*(.4+.6*z)+.026*sin(ang)+.014*cos(2*ang-time*.45);
       const count=Math.ceil(.58*w/step);
-      ctx.globalAlpha=(.06+.94*sin(z*PI/2))*.78;
+      ctx.globalAlpha=(.08+.92*sin(z*PI/2))*.82;
       ctx.beginPath();
       for(let col=-count;col<=count;col++){
-        const u=.5+col*step/w,x=(center+u-.5+.011*sin(13*u+ang))*w;
+        const u=.5+col*step/w,x=(center+u-.5+.013*sin(13*u+ang))*w;
         if(x<-rad||x>w+rad)continue;
-        const y=top+span*(.06+.30*u+.56*z+.12*sin(6.7*u-2.99+.52*z+.25*sin(time*.19))+.09*cos(12.2*u-3.3*z+.34*sin(time*.24))*(1-z*.52)+.05*sin(23*u+5.3*z-time*.23));
+        const y=top+span*(.06+my*.35*z+.30*u+.56*z+.13*sin(6.7*u-time*.95+.52*z)+.095*cos(12.2*u-3.3*z+time*1.15)*(1-z*.52)+.05*sin(23*u+5.3*z-time*1.35));
         ctx.moveTo(x+rad,y);ctx.arc(x,y,rad,0,2*PI);
       }
       ctx.fill();
