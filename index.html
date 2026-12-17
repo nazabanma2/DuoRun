@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.3.3 · 双 AI 协作台</title>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.4.0 · 双 AI 协作台</title>
 <style>
 /* Native iOS-inspired ports from BoardUI 8190cb4 — see BOARDUI.md and BOARDUI-LICENSE.txt. */
 :root{
@@ -671,7 +671,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-primary);font:1
 <header class="topbar"><div class="topbar-inner">
   <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6H7v24h7L26 18 14 6Z" stroke="#58e6ca"/><path d="M23 6l10 12-10 12" stroke="#89aefc"/></svg>DuoRun<span>双 AI 桌面编程协作台</span></div>
   <div class="top-right">
-    <span class="badge" id="ver">本机控制台 · v1.3.3</span>
+    <span class="badge" id="ver">本机控制台 · v1.4.0</span>
     <div id="theme-switch" class="segmented" role="radiogroup" aria-label="外观模式">
       <button type="button" role="radio" data-theme="light" aria-checked="true" data-selected="true">浅色</button>
       <button type="button" role="radio" data-theme="dark" aria-checked="false" data-selected="false">深色</button>
@@ -713,8 +713,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-primary);font:1
     <section id="compose">
       <div class="pane-heading"><h2>新建任务</h2><small class="board-chip">独立项目副本</small></div>
       <div class="task-fields">
-        <div class="row" style="margin-bottom:7px"><label for="source" style="margin:0">项目文件夹<small>留空则创建新项目</small></label><button id="use-last" class="link-btn" hidden>使用上次结果继续</button></div>
-        <div class="row"><input type="text" id="source" placeholder="例如 D:\Projects\MyApp（留空创建空白项目）" autocomplete="off"><button id="pick" style="white-space:nowrap">浏览</button></div>
+        <div class="row" style="margin-bottom:7px"><label for="source" style="margin:0">项目文件夹<small>可直接输入或粘贴路径，或点击「浏览」逐级选择（留空创建新项目）</small></label><button id="use-last" class="link-btn" hidden>使用上次结果继续</button></div>
+        <div class="row"><input type="text" id="source" placeholder="输入或粘贴文件夹路径，如 D:\Projects\MyApp（留空创建空白项目）" autocomplete="off"><button id="pick" style="white-space:nowrap">浏览</button></div>
         <div class="row" style="margin:16px 0 7px"><b>任务目标</b><div class="chips"><small id="char-count">0 / 3000</small><button id="example" class="link-btn">填入示例</button></div></div>
         <textarea id="task" maxlength="3000" rows="5" aria-label="任务目标" placeholder="描述你想实现的功能、技术约束，以及明确的完成与测试验收标准。"></textarea>
       </div>

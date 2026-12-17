@@ -56,6 +56,9 @@ function updateCharCount(){
   $('char-count').textContent=$('task').value.length+' / 3000';
 }
 
+function cleanPath(v){
+  return String(v||'').trim().replace(/^["']|["']$/g,'').trim();
+}
 function useProjectAsSource(projectDir){
   if(!projectDir)return;
   compose();
@@ -524,6 +527,7 @@ $('new-job').onclick=()=>{if(pending)return;compose();$('source').value='';$('ta
 $('resume').onclick=()=>api('resume');
 $('task').oninput=updateCharCount;
 $('source').oninput=()=>{$('confirm').checked=false};
+$('source').onchange=()=>{$('source').value=cleanPath($('source').value)};
 $('rounds').onchange=()=>$('budget').textContent='最多 '+(3+2*Number($('rounds').value))+' 次 CLI';
 $('example').onclick=()=>{
   $('task').value='创建一个离线中文温度换算网页，支持摄氏度和华氏度互转。使用原生 HTML、CSS 和 JavaScript，不安装依赖。用 Node.js 内置测试验证 0、100、-40 摄氏度及非法输入。';
@@ -539,7 +543,7 @@ $('start').onclick=()=>api('start',{
   confirm:$('confirm').checked
 });
 $('demo').onclick=()=>api('start',{demo:true});
-$('pick').onclick=()=>api('pick',{initial:$('source').value.trim()});
+$('pick').onclick=()=>api('pick',{initial:cleanPath($('source').value)});
 $('folder').onclick=()=>api('open');
 $('open-agy').onclick=()=>api('open-agy');
 $('open-codex').onclick=()=>api('open-codex');

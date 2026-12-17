@@ -274,3 +274,14 @@ test('顶部协作流程条准确联动规划、开发、审查、完成与暂�
   assert.equal(el['flow-plan-tag'].textContent,'待开始');
   assert.equal(el['flow-link-1'].className,'flow-link');
 });
+
+test('项目路径输入框支持粘贴带引号地址并在浏览时作为初始目录',async()=>{
+  const {el,requests}=await client(url=>url==='/pick'?{path:'D:\\Projects\\Picked'}:idle);
+  el.source.value='  "D:\\Projects\\MyApp"  ';
+  el.source.onchange();
+  assert.equal(el.source.value,'D:\\Projects\\MyApp');
+  el.source.value='"D:\\Projects\\Quoted"';
+  await el.pick.onclick();
+  assert.deepEqual(requests.at(-1),{url:'/pick',body:{initial:'D:\\Projects\\Quoted'}});
+  assert.equal(el.source.value,'D:\\Projects\\Picked');
+});
