@@ -17,7 +17,7 @@ Gemini 交接  https://github.com/nazabanma2/DuoRun/blob/main/GEMINI_HANDOFF.md
 
 版本信息
 • 当前版本：v1.5.5（更新日志见同目录 CHANGELOG.md）
-• 界面外观：基于 BoardUI 组件规范的 iOS 生态风格界面，支持顶部「浅色 / 深色 / 自动」一键切换。
+• 界面外观：基于 BoardUI 组件规范的 iOS 生态风格界面，支持顶部「浅色 / 深色 / 自动」一键切换，内置独立动态点阵背景、全屏柔和鼠标泛光、本机额度展示、4 个任务预设、Ctrl+K / ⌘K 命令面板及安全 Markdown 协作日志。
 • 核心定位：联动本机 Antigravity 桌面端/CLI 与 ChatGPT (Codex) 桌面端/CLI，对同一任务自动完成“规划 → 开发与测试 → 独立审查 → 按需返修”，并一键在两款桌面端中打开成品继续协作。
 
 第一次使用
@@ -34,11 +34,11 @@ Gemini 交接  https://github.com/nazabanma2/DuoRun/blob/main/GEMINI_HANDOFF.md
    若缺少工具，请参考官方说明安装后重新打开 Start.cmd：
       Codex CLI    https://developers.openai.com/codex/cli/
       Antigravity  https://antigravity.google/docs/getting-started/?app=antigravity&tab=cli
-   DuoRun v1.2.0 会自动检测两边 CLI 的登录状态（不读取密钥、不记录个人邮箱）。
+   DuoRun 会自动检测两边 CLI 的登录状态（不读取密钥、不记录个人邮箱）。
    若界面提示“未登录”，请在终端分别运行 agy login 与 codex.cmd login 完成授权后点击“重新检测”。
 4. 首次建议使用空项目点击“填入示例”，勾选授权确认后点“开始协作”。
    已有项目可点“浏览”选择目录，或粘贴完整路径。切换项目或成功提交正式任务后需重新勾选授权。
-   • 工作模式：默认为“复制项目”（整目录隔离复制，上限 250 MiB / 10000 条目）。若源目录超过 250 MiB 或包含大量历史实验数据，请切换为“引用原项目（只读）”模式：不整目录复制，支持按需勾选带入初始文件到独立工作区；规划（Antigravity --mode=plan --sandbox --add-dir）与开发（Codex --sandbox workspace-write，不传入 --add-dir）均可按需只读查阅原项目，所有写入与测试均在任务独立目录进行。若某侧 CLI 缺少只读沙箱能力，控制台会明确禁用该模式，不会静默降级。
+   • 工作模式：默认为“复制项目”（整目录隔离复制，上限 250 MiB / 10000 条目）。若源目录超过 250 MiB 或包含大量历史实验数据，请切换为“引用原项目（只读）”模式：不整目录复制，支持按需勾选带入初始文件到独立工作区；规划（Antigravity --mode=plan --sandbox --settings）与开发（Codex --sandbox workspace-write，不传入 --add-dir）均可按需只读查阅原项目，所有写入与测试均在任务独立目录进行。若某侧 CLI 缺少只读沙箱能力，控制台会明确禁用该模式，不会静默降级。
    可设置 0～5 轮自动返修与 10、20、30、45 分钟单阶段超时。
    “阶段后暂停”会等待当前阶段完成，在下一次调用前暂停。点“继续任务”恢复。最后一个阶段结束后任务直接结束。
    “停止”会取消当前任务，并尝试终止 CLI 进程树。它不会撤销已写入副本的修改。复制中断时，未完成的 preparing 目录不会作为历史成果出现。
