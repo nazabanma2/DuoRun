@@ -349,21 +349,39 @@ test('Markdown 渲染、命令失败计数折叠、返修回传旁白、预设�
   assert.equal(el['cmd-palette'].hidden,false);
   context.drawPalette('额度');
   assert.equal(el['cmd-list'].children.length,1);
-  assert.ok(html.includes('id="bg-wave"')&&html.includes('bg-aurora')&&html.includes('rbSheen'));
+  assert.ok(html.includes('id="bg-wave"')&&html.includes('id="cursor-glow"')&&html.includes('bg-aurora')&&html.includes('rbSheen'));
   assert.ok(html.includes('class="brand-logo"')&&html.includes('alt="Gemini"')&&html.includes('alt="Codex"')&&html.includes('data:image/png;base64,'));
   assert.doesNotThrow(()=>context.initAmbientMotion());
   let rafCalled=0;
+  const listeners={};
+  const glowClasses=new Set();
   const origMatchMedia=context.matchMedia;
   const origRaf=context.requestAnimationFrame;
   const origGetContext=el['bg-wave'].getContext;
+  const origDocListen=context.document.addEventListener;
+  const origGlowClassList=el['cursor-glow'].classList;
+  const origGlowSetProp=el['cursor-glow'].style.setProperty;
   el['bg-wave'].getContext=()=>({setTransform(){},clearRect(){},beginPath(){},moveTo(){},arc(){},fill(){}});
+  el['cursor-glow'].classList={add:c=>glowClasses.add(c),remove:c=>glowClasses.delete(c)};
+  el['cursor-glow'].style.setProperty=(k,v)=>{el['cursor-glow'].style[k]=v};
+  context.document.addEventListener=(ev,fn)=>{listeners[ev]=fn};
   context.matchMedia=()=>({matches:true});
   context.requestAnimationFrame=()=>{rafCalled++;return rafCalled};
   try{
     context.initAmbientMotion();
     assert.ok(rafCalled>0,'#bg-wave animation should run even when OS reduced-motion is enabled');
+    assert.equal(typeof listeners.pointermove,'function');
+    listeners.pointermove({clientX:320,clientY:180});
+    assert.equal(el['cursor-glow'].style['--cursor-x'],'320px');
+    assert.equal(el['cursor-glow'].style['--cursor-y'],'180px');
+    assert.ok(glowClasses.has('active'));
+    listeners.pointerleave();
+    assert.ok(!glowClasses.has('active'));
   }finally{
     el['bg-wave'].getContext=origGetContext;
+    el['cursor-glow'].classList=origGlowClassList;
+    el['cursor-glow'].style.setProperty=origGlowSetProp;
+    context.document.addEventListener=origDocListen;
     context.matchMedia=origMatchMedia;
     context.requestAnimationFrame=origRaf;
   }
