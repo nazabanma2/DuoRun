@@ -350,6 +350,21 @@ test('Markdown 渲染、命令失败计数折叠、返修回传旁白、预设�
   context.drawPalette('额度');
   assert.equal(el['cmd-list'].children.length,1);
   assert.ok(html.includes('id="bg-wave"')&&html.includes('bg-aurora')&&html.includes('rbSheen'));
-  assert.ok(html.includes('id="gemini-brand"')&&html.includes('viewBox="0 0 24 23.787"'));
+  assert.ok(html.includes('class="brand-logo"')&&html.includes('alt="Gemini"')&&html.includes('alt="Codex"')&&html.includes('data:image/png;base64,'));
   assert.doesNotThrow(()=>context.initAmbientMotion());
+  let rafCalled=0;
+  const origMatchMedia=context.matchMedia;
+  const origRaf=context.requestAnimationFrame;
+  const origGetContext=el['bg-wave'].getContext;
+  el['bg-wave'].getContext=()=>({setTransform(){},clearRect(){},beginPath(){},moveTo(){},arc(){},fill(){}});
+  context.matchMedia=()=>({matches:true});
+  context.requestAnimationFrame=()=>{rafCalled++;return rafCalled};
+  try{
+    context.initAmbientMotion();
+    assert.ok(rafCalled>0,'#bg-wave animation should run even when OS reduced-motion is enabled');
+  }finally{
+    el['bg-wave'].getContext=origGetContext;
+    context.matchMedia=origMatchMedia;
+    context.requestAnimationFrame=origRaf;
+  }
 });

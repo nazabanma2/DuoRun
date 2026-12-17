@@ -859,8 +859,7 @@ function initAmbientMotion(){
     }
     ctx.globalAlpha=1;
   };
-  const reduced=!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-  if(reduced||typeof globalThis.requestAnimationFrame!=='function'){draw(0);return}
+  if(typeof globalThis.requestAnimationFrame!=='function'){draw(0);return}
   const tick=now=>{
     if(!t0)t0=now;
     if(document.visibilityState!=='hidden')draw((now-t0)/1000);
