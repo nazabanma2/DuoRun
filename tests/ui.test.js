@@ -308,3 +308,21 @@ test('任务详情头默认收起长任务目标，支持展开收起并随切�
   assert.equal(el.title.className,'');
   assert.equal(el['title-toggle'].textContent,'展开全文');
 });
+
+test('工作模式切换、按需带入文件传参及只读能力缺失提示',async()=>{
+  const {el,context,requests}=await client();
+  el['source-mode'].children=[{disabled:false},{disabled:false}];
+  el['source-mode'].value='reference';
+  el['source-mode'].onchange();
+  assert.equal(el['ref-files-box'].hidden,false);
+  el['include-files'].value='baseline.py\n\ndocs/exp1.md\nbaseline.py';
+  el.source.value='D:\\BigProject';
+  el.task.value='分析实验';
+  el.confirm.checked=true;
+  await el.start.onclick();
+  assert.equal(requests.at(-1).body.sourceMode,'reference');
+  assert.deepEqual(requests.at(-1).body.includeFiles,['baseline.py','docs/exp1.md']);
+  context.render({...idle,toolDetails:{agy:{ok:true,auth:'ok',refReadOnly:true},codex:{ok:true,auth:'ok',refReadOnly:false,refReason:'缺少受限沙箱'}}});
+  assert.equal(el['source-mode'].children[1].disabled,true);
+  assert.match(el['ref-mode-hint'].textContent,/缺少受限沙箱/);
+});

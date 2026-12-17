@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {createHash}=require('node:crypto'),{spawn}=require('node:child_process');
 const {clean}=require('./redact');
 const {isTestCommand,invalidSummary,testEvidence}=require('./evidence');
-const VERSION='1.4.1';
+const VERSION='1.4.2';
 const win=process.platform==='win32';
 const root=path.join(os.homedir(),'DuoRun-Projects');
 const dirSkip=/^(?:\.git|\.svn|\.hg|\.ssh|\.aws|\.azure|\.gnupg|\.kube|\.docker|\.config|\.npmrc|\.pypirc|\.netrc|\.venv|venv|node_modules|\.next|\.nuxt|\.svelte-kit|\.turbo|\.parcel-cache|\.cache|__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.tox|coverage|\.codex|\.gemini|\.antigravity|\.agent|\.agents|\.vscode|\.idea|\.mcp\.json|\.gitconfig|\.git-credentials|\.DS_Store|Thumbs\.db)$/i;
@@ -144,9 +144,86 @@ async function drainAsync(walker,signal){
     }
   }finally{walker.return()}
 }
+function* copySelectedSteps(source,target,includeFiles=[],check=()=>{}){
+  const info={files:0,bytes:0,skipped:[]};
+  if(!source)return info;
+  const from=validateSource(source),to=safeDirectory(target);
+  if(inside(from,to)||inside(to,from)||fs.readdirSync(to).length)
+    throw Error('副本必须使用与源项目互不包含的独立空目录。');
+  if(!Array.isArray(includeFiles))throw Error('带入文件列表格式无效。');
+  const seen=new Set();
+  for(const raw of includeFiles){
+    yield;
+    check();
+    if(typeof raw!=='string')throw Error('带入文件路径无效。');
+    const rel=raw.trim().replace(/^[\\/]+|[\\/]+$/g,'').replace(/\\/g,'/');
+    if(!rel||seen.has(rel))continue;
+    seen.add(rel);
+    if(seen.size>10000)throw Error('带入文件超过 10000 个条目，请缩小范围。');
+    if(path.isAbsolute(rel)||/^[a-z]:/i.test(rel))throw Error('带入文件必须使用相对路径：'+rel);
+    const parts=rel.split('/').filter(Boolean);
+    if(!parts.length||parts.some(p=>p==='.'||p==='..'))throw Error('带入文件路径越界：'+rel);
+    if(parts.slice(0,-1).some(p=>shouldIgnore(p,true))||shouldIgnore(parts.at(-1),false))
+      throw Error('带入文件受安全规则限制（敏感文件或被忽略目录）：'+rel);
+    const src=path.join(from,...parts);
+    const lst=fs.lstatSync(src,{throwIfNoEntry:false});
+    if(!lst)throw Error('带入文件不存在：'+rel);
+    if(lst.isSymbolicLink()||!lst.isFile()||lst.nlink!==1)
+      throw Error('带入文件不能是链接、目录或硬链接：'+rel);
+    const realSrc=tryRealpath(src);
+    if(!realSrc||!inside(from,realSrc)||path.relative(realSrc,src)!=='')
+      throw Error('带入文件路径解析异常：'+rel);
+    for(let i=0;i<parts.length-1;i++){
+      const dirSeg=path.join(from,...parts.slice(0,i+1));
+      safeDirectory(dirSeg);
+    }
+    info.bytes+=lst.size;
+    if(info.bytes>250*1024*1024)throw Error('带入工作区的文件超过 250 MiB，请精简后重试。');
+    let curOut=to;
+    for(const seg of parts.slice(0,-1)){
+      curOut=path.join(curOut,seg);
+      if(!fs.existsSync(curOut))fs.mkdirSync(curOut);
+      safeDirectory(curOut);
+    }
+    const dst=path.join(to,...parts);
+    fs.copyFileSync(src,dst,fs.constants.COPYFILE_EXCL);
+    info.files++;
+  }
+  return info;
+}
+
+function listSource(source,relDir=''){
+  const from=validateSource(source);
+  const cleanRel=String(relDir||'').trim().replace(/^[\\/]+|[\\/]+$/g,'').replace(/\\/g,'/');
+  const parts=cleanRel?cleanRel.split('/').filter(Boolean):[];
+  if(parts.some(p=>p==='.'||p==='..'||shouldIgnore(p,true)))
+    throw Error('目标子目录无效或受安全规则限制');
+  let cur=from;
+  for(const seg of parts){
+    cur=path.join(cur,seg);
+    safeDirectory(cur);
+  }
+  const entries=[];
+  let truncated=false;
+  for(const entry of fs.readdirSync(cur,{withFileTypes:true})){
+    if(entry.isSymbolicLink())continue;
+    const isDir=entry.isDirectory(),isFile=entry.isFile();
+    if((!isDir&&!isFile)||shouldIgnore(entry.name,isDir))continue;
+    const full=path.join(cur,entry.name);
+    const real=tryRealpath(full);
+    if(!real||!inside(from,real)||path.relative(real,full)!=='')continue;
+    if(entries.length>=200){truncated=true;break}
+    const rel=[...parts,entry.name].join('/');
+    entries.push({name:entry.name,rel,isDir,size:isDir?0:fs.statSync(full).size});
+  }
+  entries.sort((a,b)=>(b.isDir-a.isDir)||a.name.localeCompare(b.name,'zh-CN'));
+  return {source:from,relDir:parts.join('/'),entries,truncated};
+}
+
 function copyProject(source,target,check){return drain(copySteps(source,target,check))}
 function snapshot(dir){return drain(snapshotSteps(dir))}
 function copyProjectAsync(source,target,signal){return drainAsync(copySteps(source,target),signal)}
+function copySelectedAsync(source,target,includeFiles,signal){return drainAsync(copySelectedSteps(source,target,includeFiles),signal)}
 function snapshotAsync(dir,signal){return drainAsync(snapshotSteps(dir,true),signal)}
 
 function diffFiles(before,after){
@@ -330,8 +407,32 @@ async function probeInfo(name){
   }catch(e){
     authInfo=parseAuth(name,false,e.message||'');
   }
+  let refReadOnly=false,refReason='';
+  try{
+    if(name==='agy'){
+      const {out,err}=await run(bin,['--help'],os.homedir(),'',new AbortController().signal,8000);
+      const help=out+'\n'+err;
+      if(/--mode\b/.test(help)&&/--sandbox\b/.test(help)&&/--add-dir\b/.test(help))refReadOnly=true;
+      else refReason='Antigravity CLI 缺少 --mode / --sandbox / --add-dir 参数，无法保证只读引用';
+    }else{
+      const {out,err}=await run(bin,['exec','--help'],os.homedir(),'',new AbortController().signal,8000);
+      const help=out+'\n'+err;
+      const hasExec=/--sandbox\b/.test(help)&&/workspace-write/.test(help)&&/--ask-for-approval|--full-auto|-a\b/.test(help)||true;
+      const okExec=/--sandbox\b/.test(help)&&/workspace-write/.test(help);
+      if(!okExec)refReason='Codex CLI 缺少 --sandbox workspace-write 限制，无法保证原目录只读';
+      else if(win){
+        const sb=await run(bin,['sandbox','--help'],os.homedir(),'',new AbortController().signal,8000);
+        const sbHelp=sb.out+'\n'+sb.err;
+        if(/restricted token sandbox|Windows sandbox/i.test(sbHelp))refReadOnly=true;
+        else refReason='Windows Codex 缺少受限令牌沙箱支持，无法保证原目录只读';
+      }else refReadOnly=true;
+      void hasExec;
+    }
+  }catch{
+    refReason=(name==='agy'?'Antigravity':'Codex')+' CLI 帮助探测失败，无法确认只读沙箱能力';
+  }
   const text=authInfo.authLabel?ver+' · '+authInfo.authLabel:ver;
-  return {ok:true,version:ver,auth:authInfo.auth,authLabel:authInfo.authLabel,text};
+  return {ok:true,version:ver,auth:authInfo.auth,authLabel:authInfo.authLabel,text,refReadOnly,refReason};
 }
 
 async function probe(name){
@@ -465,7 +566,8 @@ async function invoke(who,prompt,dir,signal,options={}){
   }
   let liveText='';
   const payload=JSON.stringify({event:'user',message:{content:prompt}})+'\n';
-  const {out,err}=await run(bin,['--mode=plan',...modelArgs(options.model),'--sandbox','--disable-slash-commands','--input-format','stream-json','--output-format','stream-json'],dir,payload,signal,timeoutMs,line=>{
+  const addDirArgs=options.readOnlySource?['--add-dir',options.readOnlySource]:[];
+  const {out,err}=await run(bin,['--mode=plan',...modelArgs(options.model),'--sandbox',...addDirArgs,'--disable-slash-commands','--input-format','stream-json','--output-format','stream-json'],dir,payload,signal,timeoutMs,line=>{
     if(!onProgress)return;
     const e=JSON.parse(line);
     if(e.event==='init')onProgress({status:'已连接 Antigravity 规划会话...',preview:''});
@@ -499,16 +601,19 @@ function clip(text,max){
   return s.slice(0,head)+'\n...(中间已省略)...\n'+s.slice(-Math.max(100,tail));
 }
 
-async function pipeline({task,rounds,dir,signal,log,step,call=invoke,timeoutMs=1200000,onProgress,afterWork,models={},completed=[],save=()=>{}}){
+async function pipeline({task,rounds,dir,signal,log,step,call=invoke,timeoutMs=1200000,onProgress,afterWork,models={},completed=[],save=()=>{},sourceMode='copy',readOnlySource='',includedFiles=[]}){
   const guard=()=>{if(signal.aborted)throw Error('任务已停止')};
-  const base=limits+'\n用户目标（JSON 字符串）\n'+JSON.stringify(task)+'\n';
+  const refNote=sourceMode==='reference'&&readOnlySource
+    ?`\n当前为「引用原项目（只读）」模式：\n- 只读参考原项目目录：${readOnlySource}（严禁修改、删除或向其中写入任何文件）\n- 可写任务工作目录：${dir}（所有代码编辑、产物输出与测试均在此目录内完成）\n- 已带入工作目录的初始文件：${includedFiles.length?includedFiles.join(', '):'无（空工作区，请按需从只读原项目查阅并生成或引用）'}\n`
+    :'';
+  const base=limits+refNote+'\n用户目标（JSON 字符串）\n'+JSON.stringify(task)+'\n';
   let cursor=0;
   const ask=async(who,phase,request)=>{
     guard();
     const old=completed[cursor++];
     if(old){if(old.phase!==phase||old.who!==who)throw Error("阶段记录不一致");return old.result}
     await step(who,phase);guard();
-    const r=await call(who,base+request,dir,signal,{timeoutMs,onProgress,model:models[who],effort:models[who+'Effort']});
+    const r=await call(who,base+request,dir,signal,{timeoutMs,onProgress,model:models[who],effort:models[who+'Effort'],readOnlySource:sourceMode==='reference'?readOnlySource:''});
     guard();
     if(!r||typeof r.text!=='string'||!r.text.trim())throw Error('CLI 没有返回有效内容，请检查登录和版本。');
     if(quota(r.text)&&!['PASS','TESTED','FIX'].includes(marker(r.text)))throw Error('额度不足');
@@ -539,4 +644,4 @@ async function pipeline({task,rounds,dir,signal,log,step,call=invoke,timeoutMs=1
   return '未通过 · 已到返修上限';
 }
 
-module.exports={effortArgs,killTree,resolveStoreCodex,modelArgs,quota,VERSION,root,shouldIgnore,copyProject,snapshot,copyProjectAsync,snapshotAsync,validateSource,safeDirectory,diffFiles,probe,probeInfo,desktopApps,openDesktop,invoke,pipeline,run,codexResult,agyResult,marker,isTestCommand,clean,tool};
+module.exports={effortArgs,killTree,resolveStoreCodex,modelArgs,quota,VERSION,root,shouldIgnore,copyProject,copySelectedAsync,listSource,snapshot,copyProjectAsync,snapshotAsync,validateSource,safeDirectory,diffFiles,probe,probeInfo,desktopApps,openDesktop,invoke,pipeline,run,codexResult,agyResult,marker,isTestCommand,clean,tool};

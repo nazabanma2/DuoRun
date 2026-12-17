@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.4.1 · 双 AI 协作台</title>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.4.2 · 双 AI 协作台</title>
 <style>
 /* Native iOS-inspired ports from BoardUI 8190cb4 — see BOARDUI.md and BOARDUI-LICENSE.txt. */
 :root{
@@ -571,6 +571,17 @@ textarea{resize:vertical;min-height:122px}
 #help summary{font-weight:600;color:var(--text-primary)}
 #help p{margin:8px 0}
 
+.ref-box{margin-top:12px;padding:12px;border-radius:12px;background:var(--bg-secondary);border:1px solid var(--line);display:grid;gap:8px}
+.ref-box textarea{min-height:74px;font:12.5px/1.55 var(--font-mono);background:var(--bg-surface)}
+.src-browser{max-height:200px;overflow:auto;padding:8px;border-radius:10px;background:var(--bg-surface);border:1px solid var(--line);display:grid;gap:4px}
+.src-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px;border-radius:7px;font-size:12.5px}
+.src-item:hover{background:var(--bg-hover)}
+.src-item label{display:flex;align-items:center;gap:7px;margin:0;font-weight:500;cursor:pointer;flex:1;min-width:0;overflow-wrap:anywhere}
+.src-dir-btn{padding:3px 9px;font-size:12px;border-radius:7px;text-align:left;background:transparent;border:0;box-shadow:none;color:var(--accent);font-weight:600}
+.src-dir-btn:hover{background:var(--accent-soft)}
+.src-crumb{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--text-secondary);padding-bottom:4px;border-bottom:1px solid var(--line)}
+#ref-mode-hint{display:block;margin-top:5px;color:var(--text-secondary)}
+#ref-mode-hint.warn{color:var(--text-notice)}
 /* Detail View */
 #detail{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .detail-head{
@@ -688,7 +699,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-primary);font:1
 <header class="topbar"><div class="topbar-inner">
   <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6H7v24h7L26 18 14 6Z" stroke="#58e6ca"/><path d="M23 6l10 12-10 12" stroke="#89aefc"/></svg>DuoRun<span>双 AI 桌面编程协作台</span></div>
   <div class="top-right">
-    <span class="badge" id="ver">本机控制台 · v1.4.1</span>
+    <span class="badge" id="ver">本机控制台 · v1.4.2</span>
     <div id="theme-switch" class="segmented" role="radiogroup" aria-label="外观模式">
       <button type="button" role="radio" data-theme="light" aria-checked="true" data-selected="true">浅色</button>
       <button type="button" role="radio" data-theme="dark" aria-checked="false" data-selected="false">深色</button>
@@ -732,6 +743,12 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-primary);font:1
       <div class="task-fields">
         <div class="row" style="margin-bottom:7px"><label for="source" style="margin:0">项目文件夹<small>可直接输入或粘贴路径，或点击「浏览」逐级选择（留空创建新项目）</small></label><button id="use-last" class="link-btn" hidden>使用上次结果继续</button></div>
         <div class="row"><input type="text" id="source" placeholder="输入或粘贴文件夹路径，如 D:\Projects\MyApp（留空创建空白项目）" autocomplete="off"><button id="pick" style="white-space:nowrap">浏览</button></div>
+        <div style="margin-top:12px"><label for="source-mode">工作模式<small>超 250 MiB 大项目请选只读引用</small></label><select id="source-mode"><option value="copy">复制项目（默认 · ≤ 250 MiB 整目录隔离）</option><option value="reference">引用原项目（只读 · 不整目录复制，写入独立工作区）</option></select><small id="ref-mode-hint"></small></div>
+        <div id="ref-files-box" class="ref-box" hidden>
+          <div class="row"><b>按需带入工作区的文件<small>（可选，每行一个相对路径）</small></b><button type="button" id="browse-source">浏览并勾选</button></div>
+          <textarea id="include-files" rows="3" placeholder="例如：&#10;baseline.py&#10;docs/summary.md"></textarea>
+          <div id="source-browser" class="src-browser" hidden></div>
+        </div>
         <div class="row" style="margin:16px 0 7px"><b>任务目标</b><div class="chips"><small id="char-count">0 / 3000</small><button id="example" class="link-btn">填入示例</button></div></div>
         <textarea id="task" maxlength="3000" rows="5" aria-label="任务目标" placeholder="描述你想实现的功能、技术约束，以及明确的完成与测试验收标准。"></textarea>
       </div>

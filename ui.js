@@ -56,6 +56,76 @@ function updateCharCount(){
   $('char-count').textContent=$('task').value.length+' / 3000';
 }
 
+function syncRefMode(s){
+  const mode=$('source-mode'),box=$('ref-files-box'),hint=$('ref-mode-hint');
+  if(!mode||!box)return;
+  const isRef=mode.value==='reference';
+  box.hidden=!isRef;
+  if(!hint)return;
+  const unsupported=[];
+  for(const [k,label] of [['agy','Antigravity'],['codex','Codex']]){
+    const d=s?.toolDetails?.[k];
+    if(d?.ok&&d.refReadOnly===false)unsupported.push(label+'：'+(d.refReason||'缺少只读沙箱支持'));
+  }
+  const refOpt=mode.children?.[1];
+  if(refOpt)refOpt.disabled=unsupported.length>0;
+  if(unsupported.length){
+    hint.textContent='当前不可用只读引用模式 — '+unsupported.join('；');
+    hint.className='warn';
+  }else if(isRef){
+    hint.textContent='规划、开发与审查均可按需只读查阅原项目；所有修改与测试均隔离写入任务工作区，不改动原目录。';
+    hint.className='';
+  }else{
+    hint.textContent='';hint.className='';
+  }
+}
+function parseIncludeFiles(){
+  const raw=$('include-files')?.value||'';
+  return [...new Set(raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];
+}
+function toggleIncludeFile(rel,checked){
+  const cur=new Set(parseIncludeFiles());
+  if(checked)cur.add(rel);else cur.delete(rel);
+  if($('include-files'))$('include-files').value=[...cur].join('\n');
+}
+async function loadSourceBrowser(relDir=''){
+  const box=$('source-browser'),src=cleanPath($('source').value);
+  if(!box)return;
+  if(!src){$('error').textContent='请先输入原项目文件夹路径';return}
+  try{
+    const r=await fetch('/list-source',{method:'POST',headers:{'X-DuoRun':key||'','Content-Type':'application/json'},body:JSON.stringify({source:src,relDir})});
+    const data=await r.json();
+    if(!r.ok)throw Error(data.error||'无法读取目录');
+    box.hidden=false;box.replaceChildren();
+    const crumb=node('div','','src-crumb');
+    crumb.append(node('span',data.relDir?`目录：/${data.relDir}`:'目录：/（根目录）'));
+    if(data.relDir){
+      const parent=data.relDir.includes('/')?data.relDir.slice(0,data.relDir.lastIndexOf('/')):'';
+      const up=node('button','返回上级','src-dir-btn');up.type='button';
+      up.onclick=()=>loadSourceBrowser(parent);
+      crumb.append(up);
+    }
+    box.append(crumb);
+    const chosen=new Set(parseIncludeFiles());
+    for(const e of data.entries||[]){
+      const row=node('div','','src-item');
+      if(e.isDir){
+        const btn=node('button','📁 '+e.name,'src-dir-btn');btn.type='button';
+        btn.onclick=()=>loadSourceBrowser(e.rel);
+        row.append(btn);
+      }else{
+        const lbl=node('label'),cb=node('input');
+        cb.type='checkbox';cb.checked=chosen.has(e.rel);
+        cb.onchange=()=>toggleIncludeFile(e.rel,cb.checked);
+        lbl.append(cb,node('span',e.name));
+        row.append(lbl,node('small',e.size>=1048576?(e.size/1048576).toFixed(1)+' MB':Math.ceil(e.size/1024)+' KB'));
+      }
+      box.append(row);
+    }
+    if(!data.entries?.length)box.append(node('small','当前目录无可带入的普通文件或子目录'));
+    if(data.truncated)box.append(node('small','仅显示前 200 项，可直接手动输入相对路径'));
+  }catch(e){$('error').textContent=e.message}
+}
 function cleanPath(v){
   return String(v||'').trim().replace(/^["']|["']$/g,'').trim();
 }
@@ -371,7 +441,8 @@ function render(s){
     $('title').textContent=text;
     syncTitleToggle(text);
     const summary=k=>(s.models?.[k]||'当前配置')+(s.models?.[k+'Effort']?' / '+s.models[k+'Effort']:'');
-    $('model-info').textContent='Gemini · '+summary('agy')+'　Codex · '+summary('codex')+'　已完成至 '+(s.lastCompleted||'尚未完成首阶段');
+    const refTag=s.sourceMode==='reference'&&s.source?`　引用只读源：${s.source}`:'';
+    $('model-info').textContent='Gemini · '+summary('agy')+'　Codex · '+summary('codex')+'　已完成至 '+(s.lastCompleted||'尚未完成首阶段')+refTag;
     $('resume-options').hidden=!s.paused||s.running;
     if(s.paused&&!s.running&&editing!==s.id){
       editing=s.id;
@@ -393,9 +464,10 @@ function render(s){
   }
   $('agy-desk').textContent=s.desktop?.agy?'桌面端已就绪':'';
   $('codex-desk').textContent=s.desktop?.codex?'桌面端已就绪':'';
-  for(const name of ['start','demo','detect','rounds','timeout','confirm','task','example','source','pick','use-last'])
-    $(name).disabled=s.jobs?(name==='detect'&&s.busy):s.running;
-  if(s.offline)for(const name of ['start','detect','pick','confirm'])$(name).disabled=true;
+  for(const name of ['start','demo','detect','rounds','timeout','confirm','task','example','source','pick','use-last','source-mode','include-files','browse-source'])
+    if($(name))$(name).disabled=s.jobs?(name==='detect'&&s.busy):s.running;
+  if(s.offline)for(const name of ['start','detect','pick','confirm','source-mode','include-files','browse-source'])if($(name))$(name).disabled=true;
+  syncRefMode(s);
   $('use-last').hidden=!!s.jobs||!s.projectDir;
   $('stop').disabled=$('pause').disabled=!s.running||s.phase==='正在停止';
   if((s.paused||s.phase==='排队中')&&!s.running)$('stop').disabled=false;
@@ -541,6 +613,8 @@ $('resume').onclick=()=>api('resume');
 $('task').oninput=updateCharCount;
 $('source').oninput=()=>{$('confirm').checked=false};
 $('source').onchange=()=>{$('source').value=cleanPath($('source').value)};
+if($('source-mode'))$('source-mode').onchange=()=>syncRefMode();
+if($('browse-source'))$('browse-source').onclick=()=>loadSourceBrowser('');
 if($('title-toggle'))$('title-toggle').onclick=()=>{titleExpanded=!titleExpanded;syncTitleToggle($('title').textContent||'')};
 $('rounds').onchange=()=>$('budget').textContent='最多 '+(3+2*Number($('rounds').value))+' 次 CLI';
 $('example').onclick=()=>{
@@ -552,6 +626,8 @@ $('continue-btn').onclick=()=>useProjectAsSource(currentProjectDir);
 $('start').onclick=()=>api('start',{
   task:$('task').value,
   source:$('source').value,
+  sourceMode:$('source-mode')?.value||'copy',
+  includeFiles:parseIncludeFiles(),
   rounds:+$('rounds').value,
   timeoutMin:+$('timeout').value,
   confirm:$('confirm').checked

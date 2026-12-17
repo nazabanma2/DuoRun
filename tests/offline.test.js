@@ -540,3 +540,66 @@ test('没有归属凭据的旧任务只能删除记录，原成果完整保留',
   assert.ok(fs.existsSync(path.join(done.projectDir,'sum.js')));
   assert.ok(fs.existsSync(path.join(done.dir,'任务报告.md')));
 });
+
+test('引用原项目（只读）支持超 250 MiB 大项目、按需带入、权限门禁、续跑及彻底删除不改原项目',async t=>{
+  const a=await serve(t);
+  const src=fs.mkdtempSync(path.join(os.tmpdir(),'duorun-big-'));
+  t.after(()=>fs.rmSync(src,{recursive:true,force:true}));
+  fs.mkdirSync(path.join(src,'history'));
+  fs.writeFileSync(path.join(src,'baseline.py'),'score = 0.81\n');
+  fs.writeFileSync(path.join(src,'history','exp1.md'),'best = 0.81\n');
+  const big=path.join(src,'dataset.bin');
+  fs.writeFileSync(big,'');fs.truncateSync(big,260*1024*1024);
+
+  // 1. 复制模式仍受 250 MiB 限制
+  await a.api('start',{task:'复制模式应拦截超大项目',source:src,sourceMode:'copy',rounds:0,timeoutMin:20,confirm:true,requestId:'f'.repeat(32)});
+  const copyFail=await a.wait(x=>!x.running);
+  assert.equal(copyFail.phase,'需处理');
+  assert.match(copyFail.events.at(-1).text,/250 MiB/);
+
+  // 2. 引用原项目（只读）模式可启动，不整目录复制，仅带入指定文件，且支持暂停->重启->续跑
+  await a.api('start',{task:'引用只读测试',source:src,sourceMode:'reference',includeFiles:['baseline.py'],rounds:1,timeoutMin:20,confirm:true,requestId:'e'.repeat(32)});
+  const started=await a.wait(x=>x.running&&x.calls===1);
+  await a.api('pause',{paused:true});
+  const paused=await a.wait(x=>!x.running&&x.paused);
+  assert.equal(paused.sourceMode,'reference');
+  assert.equal(paused.source,src);
+  assert.ok(fs.existsSync(path.join(paused.projectDir,'baseline.py')));
+  assert.equal(fs.existsSync(path.join(paused.projectDir,'dataset.bin')),false);
+  await a.close();
+
+  const b=await serve(t,a.home);
+  const s1=await b.api('state',{id:paused.id});
+  assert.equal(s1.sourceMode,'reference');
+  assert.equal(s1.source,src);
+  await b.api('resume',{id:paused.id});
+  const done=await b.wait(x=>!x.running&&x.phase==='审查通过');
+  assert.equal(done.projectDir,paused.projectDir);
+  const traces=b.trace().filter(x=>x.role&&x.stage);
+  const agyPlan=traces.find(x=>x.role==='agy'&&x.stage==='plan');
+  const codexWork=traces.find(x=>x.role==='codex'&&x.stage==='work');
+  assert.ok(agyPlan.args.includes('--add-dir')&&agyPlan.args.includes(src));
+  assert.ok(agyPlan.args.includes('--mode=plan')&&agyPlan.args.includes('--sandbox'));
+  assert.equal(codexWork.args.includes('--add-dir'),false);
+  assert.ok(codexWork.args.includes('--sandbox')&&codexWork.args.includes('workspace-write'));
+  assert.equal(codexWork.cwd,done.projectDir);
+  assert.ok(agyPlan.prompt.includes(src)&&codexWork.prompt.includes('baseline.py'));
+
+  // 3. 归档并彻底删除后，任务目录被清理，原项目与大文件完好无损
+  const rec=recordRef((await b.api('state')).jobs.find(x=>x.id===done.id));
+  await b.api('archive',{...rec,confirm:true});
+  const archRef=recordRef((await b.api('state')).trash.find(x=>x.id===done.id));
+  const p=await b.api('purge-preview',{...archRef,archived:true});
+  assert.equal(p.files,true);
+  await b.api('purge',{...archRef,archived:true,confirm:true,ticket:p.ticket});
+  assert.equal(fs.existsSync(done.dir),false);
+  assert.equal(fs.readFileSync(path.join(src,'baseline.py'),'utf8'),'score = 0.81\n');
+  assert.equal(fs.readFileSync(path.join(src,'history','exp1.md'),'utf8'),'best = 0.81\n');
+  assert.equal(fs.statSync(big).size,260*1024*1024);
+
+  // 4. 当某一侧 CLI 缺少只读沙箱能力时，明确禁用并报错，不静默降级
+  await b.close();
+  fs.writeFileSync(path.join(a.home,'no-ref-codex'),'1');
+  const c=await serve(t,a.home);
+  await assert.rejects(c.api('start',{task:'应拒绝启动',source:src,sourceMode:'reference',rounds:0,timeoutMin:20,confirm:true,requestId:'d'.repeat(32)}),/无法可靠限制写入原目录/);
+});

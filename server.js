@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),os=require('node:os');
 const {randomBytes}=require('node:crypto'),{spawn}=require('node:child_process');
-const {quota,VERSION,root,copyProjectAsync,snapshotAsync,safeDirectory,validateSource,diffFiles,probeInfo,desktopApps,openDesktop,invoke,pipeline,clean,run}=require('./core');
+const {quota,VERSION,root,copyProjectAsync,copySelectedAsync,listSource,snapshotAsync,safeDirectory,validateSource,diffFiles,probeInfo,desktopApps,openDesktop,invoke,pipeline,clean,run}=require('./core');
 const {setTimeout:delay}=require('node:timers/promises');
 const win=process.platform==='win32',token=randomBytes(24).toString('hex');
 const offline=process.env.DUORUN_OFFLINE==='1';
@@ -96,6 +96,7 @@ function writeReport(task){
     `- **最终状态**：${state.phase}`,
     `- **执行耗时**：${Math.floor(dur/60)} 分 ${dur%60} 秒（共调用 ${state.calls} / ${state.limit} 次 CLI）`,
     `- **项目副本**：\`${clean(state.projectDir)}\``,
+    ...(current?.input?.sourceMode==='reference'?[`- **引用原项目（只读）**：\`${clean(current.input.source)}\``]:[]),
     `- **文件变更**：共 ${ch.total} 项（新增 ${ch.added.length}，修改 ${ch.modified.length}，删除 ${ch.deleted.length}）`,
     '',
     '## 任务目标',
@@ -149,10 +150,11 @@ function view(id){
   const v=j?.view||idle;
   return {...idle,...v,history:state.history,tools:state.tools,desktop:state.desktop,toolDetails:state.toolDetails,
     jobs:pool.list(),trash:pool.trash(),id:j?.id,title:clean(j?.input.task||''),models:j?.models,lastCompleted:j?.completed.at(-1)?.phase,
+    sourceMode:j?.input.sourceMode||'copy',source:clean(j?.input.source||''),includeFiles:j?.input.includeFiles||[],
     blocked:pool.blocked,busy:!!pool.active};
 }
 async function launch(j,save){
-  const {source,task,rounds,timeoutMin=20,demo}=j.input;
+  const {source,task,rounds,timeoutMin=20,demo,sourceMode='copy',includeFiles=[]}=j.input;
   current=j;
   const {tools,desktop,toolDetails,history}=state;
   state=Object.assign(j.view,{tools,desktop,toolDetails,history,offline,version:VERSION});
@@ -180,6 +182,7 @@ async function launch(j,save){
     save();
     if(state.projectDir){
       cleanup.beforeResume(j);
+      if(sourceMode==='reference')validateSource(source);
       dir=safeDirectory(path.join(resultDir(state.dir),'project'));
       if(dir!==state.projectDir||!j.base||!j.last)throw Error('任务目录或快照无效');
       baseSnap=new Map(j.base);lastSnap=new Map(j.last);
@@ -194,14 +197,20 @@ async function launch(j,save){
       // after an interrupted process or a second DuoRun instance scanning it.
       const staging=path.join(resultDir(state.dir),'preparing');
       fs.mkdirSync(staging);
-      const info=await copyProjectAsync(validateSource(source),staging,signal);
+      const validSrc=validateSource(source);
+      const info=sourceMode==='reference'
+        ?await copySelectedAsync(validSrc,staging,includeFiles,signal)
+        :await copyProjectAsync(validSrc,staging,signal);
       baseSnap=lastSnap=await snapshotAsync(staging,signal);
       dir=path.join(resultDir(state.dir),'project');
       fs.renameSync(safeDirectory(staging),dir);
       state.projectDir=dir;
       j.base=j.last=[...baseSnap];save();
       fs.writeFileSync(resultFile(state.dir,'已跳过.txt'),info.skipped.map(clean).join('\n'),'utf8');
-      record('system','任务已建立',clean(task)+(source?`\n源目录: ${source}`:'\n模式: 空白新项目')+`\n已复制 ${info.files} 个文件，跳过 ${info.skipped.length} 个条目。单阶段超时上限 ${timeoutMin} 分钟。`);
+      const modeDesc=sourceMode==='reference'
+        ?`\n模式: 引用原项目（只读）\n只读源目录: ${validSrc}\n已带入 ${info.files} 个初始文件到任务工作区。`
+        :(source?`\n源目录: ${source}`:'\n模式: 空白新项目')+`\n已复制 ${info.files} 个文件，跳过 ${info.skipped.length} 个条目。`;
+      record('system','任务已建立',clean(task)+modeDesc+`单阶段超时上限 ${timeoutMin} 分钟。`);
     }
     const step=async(who,name)=>{
       if(state.paused)throw Object.assign(Error('已暂停'),{paused:true});
@@ -238,6 +247,7 @@ async function launch(j,save){
     };
     const msg=await pipeline({
       task,rounds,dir,signal,step,log:record,completed:j.completed,models:j.models,save,
+      sourceMode,readOnlySource:sourceMode==='reference'?source:'',includedFiles:includeFiles,
       call:demo?mock:checkedInvoke,timeoutMs,onProgress,afterWork:()=>updateChanges(signal)
     });
     state.phase=demo&&msg==='审查通过'?'演示结束':msg;
@@ -401,13 +411,17 @@ const server=http.createServer(async(req,res)=>{
           return reply(200,{path:result.out.trim()});
         }finally{picking=false}
       }
+      case '/list-source':
+        if(typeof b.source!=='string'||!b.source.trim())throw Error('请先输入项目文件夹路径');
+        return reply(200,listSource(b.source.trim().replace(/^["']|["']$/g,''),typeof b.relDir==='string'?b.relDir:''));
       case '/detect':if(!state.running)await detect();break;
       case '/start':{
         if(state.running&&!b.requestId)throw Error('已有任务运行中，请使用任务编号排队');
         if(b.demo===true){id=pool.submit({task:'温度转换演示',source:'',rounds:1,timeoutMin:20,demo:true},b.models,b.requestId);break}
         if(offline)throw Error('离线模式仅支持模拟演示。');
         if(detecting)throw Error('正在检测 CLI，请稍后重试。');
-        const rounds=b.rounds,timeoutMin=b.timeoutMin??20;
+        const rounds=b.rounds,timeoutMin=b.timeoutMin??20,sourceMode=b.sourceMode==='reference'?'reference':'copy';
+        if(b.sourceMode!==undefined&&!['copy','reference'].includes(b.sourceMode))throw Error('无效的项目模式');
         if(typeof b.task!=='string'||!b.task.trim()||b.task.length>3000||typeof b.source!=='string'||![0,1,2,3,4,5].includes(rounds)||b.confirm!==true)
           throw Error('请填写任务目标并勾选项目授权确认。');
         if(![10,20,30,45].includes(timeoutMin))throw Error('请选择有效的单阶段超时。');
@@ -415,14 +429,29 @@ const server=http.createServer(async(req,res)=>{
           const info=state.toolDetails[k];
           if(!info?.ok)throw Error(`未检测到可用的 ${label} CLI，请安装后点击“重新检测”。`);
           if(info.auth==='no')throw Error(`检测到 ${label} CLI 尚未登录，请先在终端完成登录后点击“重新检测”。`);
+          if(sourceMode==='reference'&&!info.refReadOnly)
+            throw Error(`${label} 当前无法可靠限制写入原目录，已禁用「引用原项目（只读）」模式：${info.refReason||'缺少只读沙箱支持'}`);
         }
-        const source=validateSource(b.source.trim().replace(/^"|"$/g,''));
-        id=pool.submit({task:clean(b.task.trim()),source,rounds,timeoutMin,demo:false},b.models,b.requestId);
+        const source=validateSource(b.source.trim().replace(/^["']|["']$/g,''));
+        if(sourceMode==='reference'&&!source)throw Error('「引用原项目（只读）」模式必须指定有效的源项目文件夹。');
+        const includeFiles=sourceMode==='reference'&&Array.isArray(b.includeFiles)
+          ?[...new Set(b.includeFiles.filter(x=>typeof x==='string').map(x=>x.trim()).filter(Boolean))].slice(0,1000):[];
+        id=pool.submit({task:clean(b.task.trim()),source,sourceMode,includeFiles,rounds,timeoutMin,demo:false},b.models,b.requestId);
         break;
       }
       case '/resume':
-        if(!target?.input.demo&&(detecting||['agy','codex'].some(k=>!state.toolDetails[k]?.ok||state.toolDetails[k].auth==='no')))
-          throw Error('请先完成 CLI 检测和登录');
+        if(!target?.input.demo){
+          if(detecting||['agy','codex'].some(k=>!state.toolDetails[k]?.ok||state.toolDetails[k].auth==='no'))
+            throw Error('请先完成 CLI 检测和登录');
+          if(target?.input.sourceMode==='reference'){
+            for(const [k,label] of [['agy','Antigravity'],['codex','Codex']]){
+              const info=state.toolDetails[k];
+              if(!info?.refReadOnly)
+                throw Error(`${label} 当前无法可靠限制写入原目录，无法继续「引用原项目（只读）」任务：${info?.refReason||'缺少只读沙箱支持'}`);
+            }
+            validateSource(target.input.source);
+          }
+        }
         pool.resume(target,b.models);break;
       case '/pause':
         if(target?.view.paused&&!target.view.running&&b.paused!==true)pool.resume(target);

@@ -61,6 +61,12 @@ if(role==='host'){
     });
   }else if(args[0]==='--version'){
     console.log(role+' 1.2.3');
+  }else if(args[0]==='--help'&&role==='agy'){
+    console.log(fs.existsSync(path.join(home,'no-ref-agy'))?'--print --output-format':'--mode --sandbox --add-dir');
+  }else if(args[0]==='exec'&&args[1]==='--help'&&role==='codex'){
+    console.log(fs.existsSync(path.join(home,'no-ref-codex'))?'--json':'--sandbox workspace-write --ask-for-approval');
+  }else if(args[0]==='sandbox'&&args[1]==='--help'&&role==='codex'){
+    console.log(fs.existsSync(path.join(home,'no-ref-codex'))?'none':'Windows restricted token sandbox');
   }else if(args[0]==='login'){
     assert.deepEqual(args,role==='agy'?['login','--status']:['login','status']);
     if(fs.existsSync(path.join(home,'signed-out'))){

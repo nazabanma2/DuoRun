@@ -3,7 +3,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const {clean,isTestCommand,marker,pipeline,codexResult,agyResult,copyProject,snapshot,shouldIgnore,run,tool}=require('../core');
+const {clean,isTestCommand,marker,pipeline,codexResult,agyResult,copyProject,copySelectedAsync,listSource,snapshot,shouldIgnore,run,tool}=require('../core');
 
 const lines=(...items)=>items.map(x=>JSON.stringify(x)).join('\n');
 const msg=text=>({type:'item.completed',item:{type:'agent_message',text}});
@@ -250,4 +250,25 @@ test('Windows npm 和 pnpm 包装器只解析 JS 路径，不执行批处理内�
       assert.deepEqual(tool('codex'),[process.execPath,js]);
     }
   }finally{process.env.PATH=original}
+});
+
+test('copySelectedAsync 与 listSource 仅安全带入指定相对文件且过滤敏感与链接',async t=>{
+  const {make}=temp(t),src=make('big-src'),dst=make('work-dst');
+  fs.mkdirSync(path.join(src,'history'));
+  fs.writeFileSync(path.join(src,'baseline.py'),'print(1)');
+  fs.writeFileSync(path.join(src,'history','exp1.md'),'# exp1');
+  fs.writeFileSync(path.join(src,'.env'),'SECRET=1');
+  const big=path.join(src,'data.bin');
+  fs.writeFileSync(big,'');fs.truncateSync(big,260*1024*1024);
+  const listed=listSource(src,'');
+  assert.ok(listed.entries.some(e=>e.rel==='baseline.py'&&!e.isDir));
+  assert.ok(listed.entries.some(e=>e.rel==='history'&&e.isDir));
+  assert.ok(!listed.entries.some(e=>e.name==='.env'));
+  await assert.rejects(copySelectedAsync(src,dst,['../escape.txt']),/越界/);
+  await assert.rejects(copySelectedAsync(src,dst,[path.join(src,'baseline.py')]),/相对路径/);
+  await assert.rejects(copySelectedAsync(src,dst,['.env']),/安全规则/);
+  const info=await copySelectedAsync(src,dst,['baseline.py','history/exp1.md']);
+  assert.equal(info.files,2);
+  assert.equal(fs.lstatSync(path.join(dst,'baseline.py')).nlink,1);
+  assert.equal(fs.existsSync(path.join(dst,'data.bin')),false);
 });
