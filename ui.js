@@ -2,6 +2,48 @@
 const $=id=>document.getElementById(id),key=location.hash.slice(1)||sessionStorage.duokey;
 if(key){sessionStorage.duokey=key;history.replaceState(null,'','/')}
 let lastStamp='',lastHist='',lastChg='',polling=false,version=0,authBlocked=false,currentProjectDir='';
+const THEME_KEY='duorun-theme';
+let themeMode='light';
+function resolveDark(mode){
+  if(mode==='dark')return true;
+  if(mode==='light')return false;
+  return !!globalThis.matchMedia?.('(prefers-color-scheme: dark)')?.matches;
+}
+function applyTheme(mode,ev){
+  themeMode=['light','dark','auto'].includes(mode)?mode:'light';
+  try{globalThis.localStorage?.setItem(THEME_KEY,themeMode)}catch{}
+  const commit=()=>{
+    document.documentElement?.classList?.toggle('dark',resolveDark(themeMode));
+    const sw=$('theme-switch');
+    for(const btn of sw?.children||[]){
+      const active=btn.dataset?.theme===themeMode;
+      btn.setAttribute?.('aria-checked',String(active));
+      if(btn.dataset)btn.dataset.selected=String(active);
+    }
+  };
+  const reduced=!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  if(ev&&typeof document.startViewTransition==='function'&&!reduced){
+    const x=ev.clientX??(globalThis.innerWidth||0)/2,y=ev.clientY??0;
+    const r=Math.hypot(Math.max(x,(globalThis.innerWidth||0)-x),Math.max(y,(globalThis.innerHeight||0)-y));
+    const vt=document.startViewTransition(commit);
+    vt.ready?.then(()=>{
+      document.documentElement?.animate?.(
+        {clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${r}px at ${x}px ${y}px)`]},
+        {duration:360,easing:'cubic-bezier(.22,1,.36,1)',pseudoElement:'::view-transition-new(root)'}
+      );
+    }).catch(()=>{});
+  }else commit();
+}
+function initTheme(){
+  let saved='light';
+  try{saved=globalThis.localStorage?.getItem(THEME_KEY)||'light'}catch{}
+  applyTheme(saved);
+  const sw=$('theme-switch');
+  for(const btn of sw?.children||[])btn.onclick=e=>applyTheme(btn.dataset?.theme,e);
+  globalThis.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change',()=>{
+    if(themeMode==='auto')applyTheme('auto');
+  });
+}
 
 function node(tag,txt,cls){
   const el=document.createElement(tag);
@@ -318,7 +360,9 @@ function render(s){
     const detail=s.toolDetails?.[name],txt=s.tools?.[name]||'检测中';
     $(name).textContent=txt;
     const warn=!detail?.ok||detail?.auth!=='ok'||['未检测到','启动失败'].includes(txt);
-    $(name).style.color=warn?'#ffc599':'#58e6ca';
+    $(name).className=warn?'status-warn':'status-ok';
+    const dot=$(name+'-dot');
+    if(dot)dot.className='status-dot '+(warn?'warn':'ok');
   }
   $('agy-desk').textContent=s.desktop?.agy?'桌面端已就绪':'';
   $('codex-desk').textContent=s.desktop?.codex?'桌面端已就绪':'';
@@ -386,7 +430,7 @@ function render(s){
   }
   if(s.running&&s.live){
     const lv=node('div','','event live '+s.live.who),head=node('div','','row');
-    const title=node('b',({agy:'Antigravity · ',codex:'Codex · '})[s.live.who]+s.live.phase);
+    const title=node('b',({agy:'Antigravity · ',codex:'Codex · '})[s.live.who]+s.live.phase,'agent-progress-loading-text');
     const left=node('span');left.append(node('span','','pulse'),title);
     head.append(left,node('small','实时进行中'));
     lv.append(head,node('small',s.live.status));
@@ -470,5 +514,6 @@ async function poll(){
   if(polling||authBlocked)return;
   polling=true;await api('state');polling=false;
 }
+initTheme();
 updateCharCount();
 poll();setInterval(poll,1000);

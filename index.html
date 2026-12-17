@@ -1,291 +1,689 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.2.0 · 双 AI 协作台</title>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.3.0 · 双 AI 协作台</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0a1018;color:#eaf1f9;font:14px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;--mint:#58e6ca;--blue:#98baff;--warn:#ffc599;--muted:#93a4ba;--line:#283647}main{width:min(1220px,94vw);margin:auto}header,.row,.logo,.tools,.tool,.actions,.chips{display:flex;align-items:center;gap:12px}header,.row{justify-content:space-between}header{height:80px;border-bottom:1px solid var(--line)}.logo{font-size:21px;font-weight:700;letter-spacing:.3px}.logo span{font-weight:400;font-size:14px;border-left:1px solid #475368;padding-left:14px;color:#bed0e1}.tools{margin:22px 0;flex-wrap:wrap}.tool{flex:1;min-width:260px;background:#101a26;border:1px solid var(--line);border-radius:12px;padding:13px 17px}.tool b{font-size:15.5px}.tool-meta{margin-left:auto;text-align:right;max-width:54%;overflow-wrap:anywhere}.tool-meta small{display:block}.desk-tag{font-size:11.5px;color:#7f95ad;margin-top:2px}.icon{height:34px;width:34px;border-radius:9px;display:grid;place-items:center;background:#163634;color:var(--mint);font:bold 16px monospace;flex:none}.blue{background:#202d49;color:var(--blue)}.muted,small,summary{color:var(--muted);font-size:13px}.layout{display:grid;grid-template-columns:minmax(350px,.9fr) 1.25fr;gap:20px;align-items:start}section{padding:22px 24px;background:#111b28;border:1px solid var(--line);border-radius:15px;min-width:0}h2{font-size:18px;margin:0 0 18px}h3{margin:0;font-size:16px}label{display:block;font-weight:600;margin:14px 0 7px}label small{font-weight:400;margin-left:7px}input,textarea,select,button{border-radius:8px;font:inherit;color:inherit;border:1px solid #334558;background:#0a131f;padding:9px 12px;outline-offset:3px;outline-color:#58e6ca}input[type=text],textarea{width:100%;display:block}textarea{resize:vertical;min-height:118px}::placeholder{color:#788ba4}button,summary{cursor:pointer}button{background:#19283a;padding:8px 13px;font-weight:600;transition:border-color .15s,opacity .15s}button:hover:not(:disabled){border-color:var(--mint)}button:disabled{cursor:default;opacity:.42}#start{background:var(--mint);color:#032820;border:0;font-weight:700;padding:11px 16px;flex:1}.confirm{display:flex;align-items:flex-start;font-size:13px;font-weight:400;color:#b0bfd1;gap:8px;margin:14px 0 18px;cursor:pointer}input[type=checkbox]{accent-color:var(--mint);margin:4px 0;width:16px;height:16px;flex:none}.link-btn{background:none;font-size:12.5px;color:var(--mint);border:0;padding:0;font-weight:500}.link-btn:hover:not(:disabled){text-decoration:underline}#error{color:#ffc197;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;font-size:13px}.stat{font:13px Consolas,monospace;color:#aec1d6}#stage{color:var(--mint);font-size:15.5px;font-weight:600}progress{appearance:none;width:100%;height:5px;border:none;display:block;margin:14px 0;background:#26374a;border-radius:4px;overflow:hidden}progress::-webkit-progress-bar{background:#26374a}progress::-webkit-progress-value{background:var(--mint);transition:width .3s}.actions{flex-wrap:wrap;gap:8px}.actions button{font-size:12.5px;padding:6px 11px}#stop{color:#ffb29f}.spacer{margin-left:auto}.desk-btn{border-color:#2d435c;background:#132234}#open-agy{color:#b7ceff}#open-codex{color:#8cf0db}#changes{margin-top:12px;padding:9px 13px;background:#0c1521;border:1px solid #243446;border-radius:9px}#changes[hidden]{display:none}.change-list{margin:8px 0 2px;font:12.5px/1.6 Consolas,monospace;max-height:130px;overflow:auto;color:#c7d6e6}.c-add{color:#67e8c3}.c-mod{color:#9ec0ff}.c-del{color:#ffab9c}#feed{height:385px;overflow:auto;margin-top:14px;padding-right:4px;scrollbar-color:#36445b transparent;overflow-wrap:anywhere}.empty{display:grid;place-content:center;text-align:center;height:100%;color:var(--muted)}.empty b{color:#cfdfef;font-size:16px;margin:10px 0 4px}.event{border-left:2px solid #44566b;padding:2px 14px 5px;margin:8px 0 18px}.agy{border-color:#91aefb}.codex{border-color:var(--mint)}.agy b{color:#aac3ff}.codex b{color:var(--mint)}.live{border-left:2px dashed var(--mint);background:#0d1724;border-radius:0 10px 10px 0;padding:10px 14px}.pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mint);margin-right:7px;animation:blink 1.2s infinite ease-in-out}@keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#c6d3e2;font:13px/1.72 "Segoe UI","Microsoft YaHei",sans-serif;margin:6px 0}.cmd-pre{font:12.5px/1.55 Consolas,monospace;background:#0b131d;padding:8px 10px;border-radius:7px;border:1px solid #203042}.grid-opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:15px}.opt-card{background:#0c1522;border:1px solid #233346;border-radius:10px;padding:10px 12px}.opt-card select{width:100%;margin-top:6px;padding:7px 10px}#history-box,#help{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}.hist-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px dashed #1f2d3d;font-size:12.5px}.hist-item:last-child{border-bottom:0}.hist-info{min-width:0;flex:1}.hist-title{color:#d5e3f2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.hist-actions{display:flex;gap:5px;flex:none}.hist-actions button{padding:3px 8px;font-size:11.5px}.foot{padding:18px 2px 28px}a{color:var(--mint)}#dir{overflow-wrap:anywhere;margin-top:11px;font-size:12.5px}code{color:#b8dbff}#help p{margin:7px 0}#clock{white-space:nowrap}.badge{font-size:12px;color:var(--mint);background:#183533;padding:5px 12px;border-radius:20px}#demo{padding:11px 16px}
-@media(max-width:880px){.layout{grid-template-columns:1fr}.grid-opts{grid-template-columns:1fr}.tools{gap:8px;margin:14px 0}section{padding:17px}.logo span{display:none}header{height:64px}.tool{padding:10px 13px}#feed{height:auto;min-height:220px;max-height:68vh}.empty{padding-top:34px}.spacer{margin-left:0}}
+/* Native iOS-inspired ports from BoardUI 8190cb4 — see BOARDUI.md and BOARDUI-LICENSE.txt. */
+:root{
+  color-scheme:light;
+  --bg-canvas:#F2F2F7;
+  --bg-surface:#FFFFFF;
+  --bg-secondary:#F5F5F7;
+  --bg-tertiary:#E9E9EE;
+  --bg-glass:rgba(255,255,255,.78);
+  --bg-popover:rgba(255,255,255,.92);
+  --bg-input:#F5F5F7;
+  --bg-code:#F2F4F8;
+  --bg-launch:linear-gradient(180deg,#FFFFFF,#F7FAFF);
+  --bg-workflow:#E9E9EE;
+  --bg-workflow-active:#FFFFFF;
+  --bg-selected:#EBF3FF;
+  --bg-hover:rgba(120,120,128,.09);
+  --bg-notice:#FFF8EB;
+  --bg-error:#FFF2F1;
+  --bg-purge:#EDFBF2;
+  --text-primary:#1D1D1F;
+  --text-secondary:#6E6E73;
+  --text-muted:#8E8E93;
+  --text-notice:#9A5B00;
+  --text-error:#C92A2A;
+  --text-purge:#146C38;
+  --line:rgba(60,60,67,.12);
+  --line-strong:rgba(60,60,67,.20);
+  --accent:#007AFF;
+  --accent-hover:#0066D6;
+  --accent-soft:rgba(0,122,255,.12);
+  --accent-ring:rgba(0,122,255,.32);
+  --mint:#34C759;
+  --mint-soft:rgba(52,199,89,.14);
+  --indigo:#5856D6;
+  --indigo-soft:rgba(88,86,214,.13);
+  --warn:#FF9500;
+  --warn-soft:rgba(255,149,0,.15);
+  --danger:#FF3B30;
+  --danger-soft:rgba(255,59,48,.11);
+  --danger-hover:rgba(255,59,48,.18);
+  --c-add:#16803C;
+  --c-mod:#0066D6;
+  --c-del:#C92A2A;
+  --shadow-xs:0 1px 2px rgba(0,0,0,.05);
+  --shadow-card:0 1px 2px rgba(0,0,0,.04),0 4px 14px rgba(0,0,0,.03);
+  --shadow-sidebar:0 1px 0 rgba(0,0,0,.02),0 2px 14px rgba(0,0,0,.05),0 0 1px rgba(0,0,0,.14);
+  --shadow-dropdown:0 4px 12px rgba(0,0,0,.08),0 16px 36px rgba(0,0,0,.12),0 0 1px rgba(0,0,0,.12);
+  --shadow-primary:inset 0 1px 0 rgba(255,255,255,.28),0 1px 2px rgba(0,122,255,.28);
+  --shadow-nav-selected:0 0 0 1px rgba(0,122,255,.35),0 2px 8px rgba(0,122,255,.08);
+  --font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","PingFang SC","Segoe UI","Microsoft YaHei",sans-serif;
+  --font-mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+html.dark{
+  color-scheme:dark;
+  --bg-canvas:#0B0B0E;
+  --bg-surface:#1C1C1E;
+  --bg-secondary:#2C2C2E;
+  --bg-tertiary:#3A3A3C;
+  --bg-glass:rgba(28,28,30,.78);
+  --bg-popover:rgba(44,44,46,.92);
+  --bg-input:#242426;
+  --bg-code:#141416;
+  --bg-launch:linear-gradient(180deg,#1F2229,#1C1C1E);
+  --bg-workflow:#242426;
+  --bg-workflow-active:#323236;
+  --bg-selected:rgba(10,132,255,.18);
+  --bg-hover:rgba(255,255,255,.07);
+  --bg-notice:rgba(255,159,10,.14);
+  --bg-error:rgba(255,69,58,.15);
+  --bg-purge:rgba(48,209,88,.14);
+  --text-primary:#F5F5F7;
+  --text-secondary:#A1A1A6;
+  --text-muted:#8E8E93;
+  --text-notice:#FFD08A;
+  --text-error:#FF8A80;
+  --text-purge:#7CE89A;
+  --line:rgba(255,255,255,.11);
+  --line-strong:rgba(255,255,255,.20);
+  --accent:#0A84FF;
+  --accent-hover:#409CFF;
+  --accent-soft:rgba(10,132,255,.18);
+  --accent-ring:rgba(10,132,255,.42);
+  --mint:#30D158;
+  --mint-soft:rgba(48,209,88,.18);
+  --indigo:#5E5CE6;
+  --indigo-soft:rgba(94,92,230,.22);
+  --warn:#FF9F0A;
+  --warn-soft:rgba(255,159,10,.20);
+  --danger:#FF453A;
+  --danger-soft:rgba(255,69,58,.16);
+  --danger-hover:rgba(255,69,58,.26);
+  --c-add:#5DE881;
+  --c-mod:#64B5FF;
+  --c-del:#FF8A80;
+  --shadow-xs:0 1px 2px rgba(0,0,0,.35);
+  --shadow-card:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.22);
+  --shadow-sidebar:0 1px 0 rgba(255,255,255,.04),0 8px 24px rgba(0,0,0,.45),0 0 1px rgba(255,255,255,.08);
+  --shadow-dropdown:0 8px 24px rgba(0,0,0,.55),0 0 1px rgba(255,255,255,.16);
+  --shadow-primary:inset 0 1px 0 rgba(255,255,255,.22),0 1px 3px rgba(0,0,0,.4);
+  --shadow-nav-selected:0 0 0 1px rgba(10,132,255,.5),inset 0 1px 0 rgba(255,255,255,.08);
+}
+
+/* View Transition circular theme reveal (BoardUI globals.css) */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-old(root){z-index:1}
+::view-transition-new(root){z-index:2}
+
+*{box-sizing:border-box}
+html,body{
+  margin:0;
+  background:var(--bg-canvas);
+  color:var(--text-primary);
+  font:14px/1.6 var(--font-sans);
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  font-kerning:normal;
+}
 [hidden]{display:none!important}
-.layout{grid-template-columns:265px minmax(0,1fr)}
-aside{padding:14px;background:#0c1521;border-radius:16px;max-height:78vh;overflow:auto}
-aside button{width:100%;text-align:left}
-#jobs button{background:transparent;border:1px solid transparent;margin-top:5px;display:grid;gap:4px}
-#jobs button:hover,#jobs .selected{background:#192c40;border-color:#35556d}
-#jobs span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#jobs small{font-weight:400}
-#new-job{color:#58e6ca;margin-bottom:14px}
-#title{white-space:pre-wrap;overflow-wrap:anywhere;max-height:10em;overflow:auto}
-.models{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0}
-.model-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(92px,32%);gap:8px;align-items:end}
-.model-pair label{margin:0;font-size:12px}.model-pair select{min-width:0}
-.models>div{min-width:0}.models small{overflow-wrap:anywhere}.models button{flex:none;padding:5px 9px}.models select{margin-top:6px;width:100%}
-#notice{color:#ffc599}
-@media(max-width:760px){.layout,.models{grid-template-columns:1fr}aside{max-height:230px}}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--font-mono);font-size:12.5px;background:var(--bg-secondary);padding:2px 6px;border-radius:6px;color:var(--text-primary)}
 
-body{--muted:#a6b7ca;color-scheme:dark}
-:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
-.tools{margin:16px 0}.layout{grid-template-columns:278px minmax(0,1fr);gap:18px}
-.layout>div,aside,.row>*,.opt-card,.tool>div{min-width:0}
-aside{border:1px solid var(--line);padding:12px;position:sticky;top:12px;max-height:calc(100vh - 24px);scrollbar-color:#40556e transparent}
-#new-job{background:#163735;border-color:#28685f;padding:11px 14px}
-aside>small{display:block;padding:3px 8px 6px;font-weight:600}
-#jobs:empty:before{content:"还没有任务";display:block;color:var(--muted);padding:20px 8px;text-align:center}
-#jobs button{padding:11px 12px;grid-template-columns:minmax(0,1fr);gap:8px;margin:3px 0}
-#jobs button:hover{background:#162538}
-#jobs button.selected{background:#163332;border-color:#30635f;box-shadow:inset 3px 0 var(--mint)}
-#jobs .job-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere;line-height:1.55}
-.job-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px}
-.job-meta time{white-space:nowrap;color:#aabbd0}
-.job-meta span{border-radius:6px;padding:2px 7px;font-weight:600;background:#263446;color:#c4d0e0}
-.job-meta .running{color:#6bf2d5;background:#123e38}
-.job-meta .queued{color:#bdd2ff;background:#243957}
-.job-meta .paused{color:#ffd09b;background:#443220}
-.job-meta .attention{color:#ffb8ad;background:#482c31}
-.hist-item{align-items:stretch;flex-direction:column}.hist-actions button{width:auto}
-#notice:not(:empty),#error:not(:empty){margin:0 0 14px;padding:9px 14px;border-radius:9px;background:#30271e}
-section{padding:22px 26px}h2{font-size:20px;line-height:1.5}
-#title{margin-bottom:6px;max-height:6em}
-#model-info{margin:0 0 18px;color:#afc1d7;font-size:13px;overflow-wrap:anywhere}
-#resume-options{margin-bottom:18px}#resume{color:#032820;background:var(--mint)}
-.stage-panel{background:#0c1622;padding:14px 16px;border:1px solid var(--line);border-radius:11px}
-#count,#clock{white-space:nowrap;font-variant-numeric:tabular-nums}
-#stage{overflow-wrap:anywhere}progress{height:7px;margin:12px 0 16px}
-.actions button{min-height:36px;font-size:13px}.actions .spacer{flex:1}
-#pause:enabled{background:#1b3e40;color:#8bf5de;border-color:#35746b}
-.log-head{margin-top:22px;padding-bottom:10px;border-bottom:1px solid var(--line)}
-#feed{height:clamp(260px,46vh,600px);scrollbar-gutter:stable;margin:12px 0 0}
-#feed:empty:before{content:"暂无阶段记录";display:block;text-align:center;padding:44px 0;color:var(--muted)}
-.event .row{flex-wrap:wrap;gap:4px 12px}pre{font-size:14px}
-.models>div{padding:12px 14px;background:#0c1522;border:1px solid var(--line);border-radius:10px}
-.models>div>label{margin:0 0 6px;font-size:15px;color:#bcd3ff}
-.models>div+div>label{color:#93eddb}
-.model-pair{grid-template-columns:minmax(0,1fr) minmax(110px,35%);gap:10px}
-.model-pair:before{content:"模型";font-size:12px;font-weight:600;color:var(--muted);grid-area:1/1}
-.model-pair>select{grid-area:2/1}.model-pair label{grid-area:1/2/3/3;color:var(--muted)}
-.models .model-pair{row-gap:0}.models select{padding:8px;height:42px;text-overflow:ellipsis;color:#eaf1f9}
-.models select:disabled{color:#a2b4ca;opacity:1;background:#142130}
-.models .row{margin-top:9px;gap:8px}.models button{font-size:12px;min-height:32px;padding:4px 11px}
-.models small{font-size:12px}.grid-opts{margin-bottom:15px}
-@media(max-width:1090px){.models{grid-template-columns:minmax(0,1fr)}.layout{grid-template-columns:236px minmax(0,1fr)}section{padding:18px}.actions .spacer{display:none}}
-@media(max-width:800px){.layout{grid-template-columns:minmax(0,1fr);gap:12px}aside{position:static;max-height:clamp(174px,29vh,290px)}#new-job{margin-bottom:6px}#feed{height:auto;max-height:60vh}.tools{gap:8px}.grid-opts{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:540px){section{padding:14px}.tool{min-width:100%;padding:9px}.tool-meta{max-width:42%}.tool b{font-size:14px}.tool small{font-size:11px}.tool{gap:8px}.chips,.row{gap:7px}.badge{font-size:11px;padding:4px 7px}.models>div,.stage-panel{padding:10px}.model-pair{grid-template-columns:minmax(0,1fr) minmax(87px,36%);gap:6px}.models select{padding:6px;font-size:13px}.actions button{flex:1 1 110px}.actions{gap:6px}#title{font-size:18px}.stat{font-size:12px}.event{padding-left:9px;padding-right:4px}}
-@media(prefers-reduced-motion:reduce){.pulse{animation:none}button,progress::-webkit-progress-value{transition:none}}
+/* Top Frosted Glass Navigation Bar */
+.topbar{
+  position:sticky;top:0;z-index:40;
+  background:var(--bg-glass);
+  backdrop-filter:saturate(180%) blur(20px);
+  -webkit-backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:1px solid var(--line);
+}
+.topbar-inner{
+  width:min(1480px,95vw);margin:auto;height:66px;
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+}
+.logo{display:flex;align-items:center;gap:11px;font-size:19px;font-weight:700;letter-spacing:-.2px}
+.logo span{font-weight:400;font-size:13px;border-left:1px solid var(--line-strong);padding-left:12px;color:var(--text-secondary)}
+.top-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.badge{
+  font-size:12px;font-weight:500;color:var(--text-secondary);
+  background:var(--bg-secondary);border:1px solid var(--line);
+  padding:5px 11px;border-radius:999px;white-space:nowrap;
+}
 
-/* Native ports from BoardUI 8190cb4 — see BOARDUI.md and BOARDUI-LICENSE.txt. */
-:root{--board-surface:#111c29;--board-edge:#33465a;--board-xs:0 1px 2px #0208104d;--board-ring:#63ebd1}
-.layout{margin-top:20px;grid-template-columns:282px minmax(0,1fr);gap:22px}
-.layout aside{background:#0e1723;padding:16px 12px;border-radius:16px}
+/* BoardUI Segmented Control (Theme Switcher) */
+.segmented{
+  display:inline-flex;align-items:center;gap:2px;
+  padding:3px;border-radius:11px;
+  background:var(--bg-tertiary);border:1px solid var(--line);
+}
+.segmented button{
+  appearance:none;border:0;background:transparent;color:var(--text-secondary);
+  font:500 12px/18px var(--font-sans);
+  padding:4px 10px;border-radius:8px;cursor:pointer;
+  transition:background-color .18s ease,color .18s ease,box-shadow .18s ease,transform .12s ease;
+}
+.segmented button:hover:not([data-selected="true"]){color:var(--text-primary)}
+.segmented button[data-selected="true"]{
+  background:var(--bg-surface);color:var(--text-primary);font-weight:600;
+  box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 1px var(--line);
+}
+.segmented button:active{transform:scale(.97)}
+
+/* Main Layout */
+main{width:min(1480px,95vw);margin:auto;padding:18px 0 28px}
+.layout{display:grid;grid-template-columns:272px minmax(0,1fr);gap:22px;align-items:start}
+.layout>div,aside,.row>*,.opt-card,.tool>div,.workspace,.workspace section{min-width:0}
+.row,.actions,.chips{display:flex;align-items:center;gap:10px}
+.row{justify-content:space-between}
+
+/* Sidebar (iOS Inset Grouped + BoardUI Sidebar Elevation) */
+aside{
+  display:flex;flex-direction:column;
+  position:sticky;top:84px;
+  min-height:min(700px,calc(100vh - 106px));
+  max-height:calc(100vh - 106px);
+  overflow:auto;scrollbar-width:thin;
+  background:var(--bg-surface);
+  border:1px solid var(--line);
+  border-radius:20px;
+  padding:16px 13px;
+  box-shadow:var(--shadow-sidebar);
+}
+aside>*{flex:none}
 .nav-head,.nav-label,.pane-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.nav-head{padding:0 6px 16px}.nav-label{margin:8px 6px 10px;padding-top:15px;border-top:1px solid var(--line);color:#aec0d6;font-size:13px}
-#jobs button{border-radius:10px;padding:12px;margin-top:6px}
-#jobs button.selected{background:#183735;box-shadow:inset 3px 0 #58e6ca}
-#jobs .job-meta{gap:4px}
-.board-chip,.job-meta .board-chip{display:inline-flex;align-items:center;justify-content:center;border-radius:6px;padding:4px 6px;white-space:nowrap;font:500 12px/16px "Segoe UI","Microsoft YaHei",sans-serif;letter-spacing:.15px;transition:padding .2s ease,font-size .2s ease}
-.mode,.job-meta .running{background:#063d3c99;color:#63ebd1}
-.job-meta .queued{background:#17387399;color:#aacdff}
-.job-meta .paused{background:#53310b99;color:#ffd18c}
-.job-meta .attention{background:#58172a99;color:#ffb0c3}
-.workspace .tools{margin:0 0 14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:10px;align-items:center}
-.workspace .tool{min-width:0;flex-wrap:wrap;gap:8px;padding:10px 12px}
-.tool-meta{flex:1 1 86px;max-width:none}.tool small{font-size:12px}
-.workspace section{background:transparent;padding:0;border:0;border-radius:0}
-#compose,#detail{display:grid;gap:14px}
-.pane-heading h2{margin:0}.pane-heading{padding:7px 2px 0}
-.task-fields,.settings-block,.launch-block,.stage-panel,.result-actions,.log-panel{background:var(--board-surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
-.workspace h3{font-size:15px;line-height:22px}
-.settings-block>small{display:block;margin:5px 0 0}
-.grid-opts,.models{margin:12px 0 0}
-.models>div,.opt-card{background:#0c1622}
-.launch-block .confirm{margin:0 0 14px}
-#help,#model-info,#resume-options,.log-head,#changes,#dir{margin:0}
-#title{margin:8px 0 0}#dir:empty{display:none}
-#resume{margin-top:14px}.stage-panel h3{margin-bottom:12px}
-.result-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
-.result-actions:has(button:not(:disabled)){display:flex}
-.result-actions:not(:has(button:not(:disabled))){display:none}
-.log-panel{min-width:0}.log-head{padding-bottom:12px}#feed{height:clamp(250px,42vh,560px)}
-/* Button medium / small with keyboard focus ring and Select trigger */
-#new-job,.workspace button:not(.link-btn){display:inline-flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap;overflow:hidden;min-height:36px;padding:8px 12px;border-radius:10px;line-height:20px;box-shadow:var(--board-xs)}
-.workspace .models button,.workspace .actions button{min-height:32px;padding:6px 8px;border-radius:8px}
-#new-job,#start,#resume{background:#58e6ca;color:#072622;border:1px solid transparent}
-#new-job:hover,#start:enabled:hover,#resume:enabled:hover{background:#8aefdc}
-.workspace select{width:100%;border:1px solid var(--board-edge);border-radius:10px;box-shadow:var(--board-xs);background:#132233;cursor:pointer;padding:8px 10px;font-size:14px;line-height:20px;font-weight:500;transition:background-color .2s ease,border-color .2s ease,box-shadow .2s ease}
-.workspace select:enabled:hover{border-color:#58718d}
-.workspace select:disabled,.workspace button:disabled{cursor:not-allowed;box-shadow:none}
-.workspace :is(select,button):focus-visible,aside button:focus-visible{outline:2px solid var(--board-ring);outline-offset:2px}
-/* BoardUI determinate Progress, retaining native progress semantics */
-.board-rail{height:6px;position:relative;border-radius:999px;overflow:hidden;background:var(--board-edge);margin:12px 0 16px}
-.board-rail progress{position:absolute;inset:0;margin:0;opacity:0}
-#stage-fill{position:absolute;inset:0;border-radius:inherit;background:var(--mint);translate:-100% 0;transition:translate .5s cubic-bezier(.2,0,0,1)}
-@media(max-width:1100px){.layout{grid-template-columns:240px minmax(0,1fr);gap:14px}.workspace .tool{align-items:start}.tool-meta{flex-basis:100%;text-align:left}}
-@media(max-width:800px){.layout{grid-template-columns:minmax(0,1fr);margin-top:12px}.layout aside{padding:10px}.nav-head{padding-bottom:8px}#new-job{margin:0}.nav-label{margin:8px 4px 0;padding-top:6px}aside:has(#jobs:not(:empty)){max-height:clamp(228px,34vh,330px)}.task-fields,.settings-block,.launch-block,.stage-panel,.result-actions,.log-panel{padding:14px}}
-@media(max-width:560px){.workspace .tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}.workspace .tool{padding:8px;gap:4px}.workspace .tool b{font-size:12px}.workspace .tool small{font-size:11px}.workspace #detect{grid-column:1/-1;justify-self:end;min-height:28px;padding:3px 8px;font-size:12px}.workspace select{font-size:13px;padding:6px 4px}.workspace .actions{width:100%}.layout aside:has(#jobs:empty){max-height:none}#jobs:empty:before{padding:6px}.workspace .models>div{padding:10px}}
-@media(prefers-reduced-motion:reduce){#stage-fill,.board-chip,.workspace select{transition:none}}
+.nav-head{padding:2px 6px 14px}
+.nav-head h3{margin:0;font-size:16px;font-weight:700;letter-spacing:-.2px}
+.nav-label{margin:10px 6px 8px;padding-top:14px;border-top:1px solid var(--line);color:var(--text-secondary);font-size:12.5px;font-weight:600}
 
-/* Persistent task rail, shared workflow and responsive editor / inspector. */
-main{width:min(1500px,95vw)}
-.layout{grid-template-columns:248px minmax(0,1fr);gap:24px;margin:18px 0}
-.layout aside{display:flex;flex-direction:column;min-height:min(720px,calc(100vh - 116px));max-height:calc(100vh - 24px);padding:18px 14px;background:#0c1521;border-radius:16px}
-aside>*{flex:none}.connections{min-width:0;margin-top:auto;padding-top:16px}
-.connections .tools{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0}
-.connections .tool{min-width:0;background:none;border:0;padding:4px;display:grid;grid-template-columns:34px 1fr;gap:0 10px}
-.connections .tool>div:first-of-type small,.connections br{display:none}
-.connections .tool .icon{grid-row:1/3}
-.connections .tool-meta{margin-left:0;grid-column:2;text-align:left;max-width:none}
-.connections .tool-meta small{font-size:12px}.connections .tool b{font-size:14px}
-.connections #detect{text-align:center;padding:6px;font-size:13px}
-.workflow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #314a61;border-radius:16px;overflow:hidden;padding:0;margin:0 0 18px;background:linear-gradient(110deg,#162c46,#142334 48%,#113331)}
-.flow-step{position:relative;display:flex;align-items:center;justify-content:center;gap:14px;padding:19px 10px;line-height:1.5;font-size:16px;font-weight:600}
-.flow-step+.flow-step{border-left:1px solid #365066}
-.flow-step+.flow-step:before{content:"";position:absolute;left:-5px;width:8px;height:8px;rotate:45deg;border:solid #6796ad;border-width:1px 1px 0 0;background:#152b38}
-.flow-step small{display:block;font-size:12px;font-weight:400;color:#b3c8dc}
-.flow-step i{font:600 18px/40px Consolas,monospace;min-width:40px;text-align:center;background:#ffffff0c;color:#acceff;border:1px solid #ffffff20;border-radius:12px}
-.flow-step:nth-child(2) i{color:var(--mint)}
-.flow-step.active{background:#1b4947;box-shadow:inset 0 -3px var(--mint)}
-.flow-step.active i{background:var(--mint);color:#092020}
-#compose{grid-template-columns:minmax(0,1fr) minmax(326px,36%);grid-template-areas:"heading heading" "fields agents" "limits agents" "launch agents" "help help";gap:14px 18px}
-.pane-heading{grid-area:heading;padding:0 2px 2px}.pane-heading h2{font-size:24px}.pane-heading small{background:#1b2a3a;color:#adc3dd}
-.task-fields{grid-area:fields}.limits{grid-area:limits}.agents{grid-area:agents;border-top:3px solid #839ff1}.launch-block{grid-area:launch}#help{grid-area:help}
-#compose .models{grid-template-columns:minmax(0,1fr);gap:18px;margin-top:18px}
-.agents .models>div{border:0;border-left:3px solid #94b5fa;padding:14px;border-radius:4px 12px 12px 4px}
-.agents .models>div+div{border-color:#58e6ca}
-.agents .models>div>label{margin-bottom:12px}.agents .models .row{margin-top:14px}
-#compose .grid-opts{grid-template-columns:repeat(2,minmax(0,1fr))}
-#compose .opt-card{border:none;padding:0;background:transparent}#compose .opt-card .row{flex-wrap:wrap;gap:4px}
-#compose .limits h3{color:var(--muted);font-size:13px}
-#compose .launch-block{background:#102327;border-color:#264646}
-#compose #start,#compose #demo{min-height:44px}
-#detail{grid-template-columns:minmax(0,1fr);gap:14px}
-#detail #title{order:-4}#model-info{order:-3}
-#detail .stage-panel{order:-2;display:grid;grid-template-columns:1fr auto;gap:8px 18px;align-items:center}
-#detail .stage-panel h3{grid-column:1/-1;margin:0;color:var(--muted);font-size:13px}
-.stage-panel .board-rail{grid-column:1;margin:0;height:9px}
-.stage-panel .actions{grid-column:2;grid-row:2/4}
-#detail #resume-options{order:-1}
-@media(max-width:1180px){.layout{grid-template-columns:218px minmax(0,1fr);gap:16px}#compose{grid-template-columns:minmax(0,1fr) 310px;gap:12px}.task-fields,.settings-block,.launch-block{padding:14px}#compose .opt-card .row{display:grid}.agents .models>div{padding:10px}.flow-step{gap:8px}}
-@media(max-width:1010px){#compose{grid-template-columns:minmax(0,1fr);grid-template-areas:"heading" "fields" "limits" "agents" "launch" "help"}.flow-step{font-size:14px}.flow-step i{min-width:30px;font:600 14px/30px Consolas,monospace}.layout{grid-template-columns:210px minmax(0,1fr)}}
-@media(max-width:800px){.layout{grid-template-columns:minmax(0,1fr);margin-top:12px}.layout aside{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(132px,38%);gap:6px 16px;padding:12px}.layout aside>:not(.connections){grid-column:1}.connections{grid-column:2;grid-row:1/7;margin:0;padding:0;border-left:1px solid var(--line);padding-left:12px}.connections .nav-label{margin:0 0 6px;border:0;padding:0}.nav-head{padding:0}.nav-label{margin:0;padding:0;border:0}.flow-step{padding:12px 5px}.workflow{margin-bottom:12px}.stage-panel .actions{grid-column:1/-1;grid-row:auto}.stage-panel .board-rail,.stage-panel>.row{grid-column:1/-1}#detail .stage-panel{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:560px){.layout aside{display:block;padding:12px;max-height:none}.layout aside:has(#jobs:not(:empty)){max-height:none}.nav-head{padding-bottom:8px}.nav-label{margin:8px 0}#jobs{max-height:108px;overflow:auto}#jobs:empty{display:none}.connections{padding:8px 0 0;border:0;border-top:1px solid var(--line)}.connections .tools{display:flex;flex-wrap:nowrap;gap:4px}.connections .nav-label,.connections .icon{display:none}.connections .tool{display:block;min-width:0;padding:0}.connections .tool b,.connections .tool small{font-size:11px}.connections #detect{width:auto;font-size:11px;padding:5px}.flow-step{display:grid;text-align:center;font-size:13px;gap:4px}.flow-step small{font-size:10px}.flow-step i{border:0;background:transparent;line-height:18px}.pane-heading h2{font-size:20px}#compose .grid-opts{grid-template-columns:minmax(0,1fr)}#compose .opt-card .row{display:flex}.task-fields .row{flex-wrap:wrap}.task-fields #source{flex:1}.task-fields label small{display:block;margin:0}}
+/* BoardUI Primary / Secondary / Danger Buttons */
+button,summary{cursor:pointer}
+button{
+  font:500 13.5px/20px var(--font-sans);color:var(--text-primary);
+  background:var(--bg-surface);border:1px solid var(--line-strong);
+  border-radius:10px;padding:7px 12px;box-shadow:var(--shadow-xs);
+  transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .12s cubic-bezier(.2,0,0,1),opacity .16s ease;
+}
+button:hover:not(:disabled){background:var(--bg-secondary);border-color:var(--line-strong)}
+button:active:not(:disabled){transform:scale(.98)}
+button:disabled{cursor:not-allowed;opacity:.45;box-shadow:none}
 
-.history-row{position:relative;min-width:0}
+#new-job,#start,#resume{
+  background:linear-gradient(180deg,var(--accent-hover),var(--accent));
+  color:#FFFFFF;border:1px solid transparent;font-weight:600;
+  box-shadow:var(--shadow-primary);
+}
+#new-job:hover:not(:disabled),#start:enabled:hover,#resume:enabled:hover{
+  background:linear-gradient(180deg,var(--accent),var(--accent-hover));
+  filter:brightness(1.04);
+}
+#new-job{width:100%;min-height:40px;border-radius:12px;margin-bottom:6px;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.link-btn{background:none;border:0;box-shadow:none;padding:0;font-size:12.5px;font-weight:500;color:var(--accent)}
+.link-btn:hover:not(:disabled){background:none;text-decoration:underline}
 
-#purge-status:not(:empty){padding:10px 12px;margin-bottom:12px;background:#163735;color:#adf5dc;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
-@media(max-width:560px){#jobs:not(:empty){max-height:158px}}
+/* Task History List */
+#jobs:empty:before{content:"还没有任务";display:block;color:var(--text-muted);padding:20px 8px;text-align:center;font-size:13px}
+#jobs .history-row,#recycled .row{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:5px;align-items:center}
+#jobs .history-row{margin-top:4px}
+#jobs .history-row>button{
+  width:100%;text-align:left;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;
+  padding:10px 11px;border-radius:12px;background:transparent;border:1px solid transparent;box-shadow:none;
+}
+#jobs .history-row>button:hover{background:var(--bg-hover)}
+#jobs .history-row>button.selected{
+  background:var(--bg-selected);
+  box-shadow:var(--shadow-nav-selected);
+}
+#jobs .job-title{
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;overflow-wrap:anywhere;line-height:1.45;font-weight:500;font-size:13.5px;
+}
+.job-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11.5px}
+.job-meta time{white-space:nowrap;color:var(--text-muted)}
 
+/* BoardUI Chip & Status Badges */
+.board-chip,.job-meta .board-chip{
+  display:inline-flex;align-items:center;justify-content:center;
+  border-radius:999px;padding:2px 8px;white-space:nowrap;
+  font:600 11.5px/16px var(--font-sans);letter-spacing:.1px;
+  background:var(--bg-secondary);color:var(--text-secondary);
+}
+.mode{background:var(--accent-soft);color:var(--accent)}
+.job-meta .running{background:var(--mint-soft);color:var(--c-add)}
+.job-meta .queued{background:var(--accent-soft);color:var(--accent)}
+.job-meta .paused{background:var(--warn-soft);color:var(--text-notice)}
+.job-meta .attention{background:var(--danger-soft);color:var(--danger)}
 
-#recycle summary{color:#c3d3e6;padding:5px 0}
-#recycled:empty::before{content:"暂无归档任务";font-size:12px;color:var(--muted)}
-#recycled .row{flex-wrap:wrap;gap:5px 8px}#recycled .row span{flex:1 1 95px}
-#recycled button{margin-left:auto}
-#recycle{min-width:0;padding:10px 4px;border-top:1px solid var(--line);margin-top:8px}
-#recycled{max-height:220px;overflow:auto}
-#recycled .row{margin:8px 0;font-size:12px;overflow-wrap:anywhere}
-#recycled button{width:auto;flex:none;color:var(--mint);padding:4px 7px}
+/* More Actions Button & Popover Menu (BoardUI dropdown/menu-styles.ts) */
+#jobs .job-more,#recycled .job-more{
+  display:grid;place-items:center;margin:0;padding:0;width:34px;height:34px;
+  border-radius:10px;background:transparent;border:1px solid transparent;
+  color:var(--text-secondary);font:700 18px/1 var(--font-sans);box-shadow:none;
+}
+:is(#jobs,#recycled) .job-more:is(:hover,[aria-expanded=true]){
+  background:var(--bg-secondary);border-color:var(--line);color:var(--text-primary);
+}
+.job-actions:not([hidden]){
+  position:fixed;z-index:10000;display:grid;gap:3px;box-sizing:border-box;
+  width:min(208px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;overscroll-behavior:contain;
+  background:var(--bg-popover);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  padding:5px;border-radius:14px;border:1px solid var(--line-strong);
+  box-shadow:var(--shadow-dropdown);
+  animation:popoverIn .14s cubic-bezier(.22,1,.36,1);
+}
+@keyframes popoverIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+.job-actions button{
+  margin:0;width:100%;padding:8px 11px;min-height:36px;text-align:left;
+  border:0;border-radius:10px;background:transparent;box-shadow:none;
+  color:var(--text-primary);font-size:13.5px;font-weight:500;
+}
+.job-actions button:enabled:is(:hover,:focus-visible){background:var(--bg-hover)}
+.job-actions .purge-job{color:var(--danger);background:var(--danger-soft)}
+.job-actions .purge-job:enabled:is(:hover,:focus-visible){background:var(--danger-hover)}
+.job-actions button:disabled{opacity:.55;cursor:not-allowed}
+.job-actions small{padding:4px 10px 6px;color:var(--text-secondary);line-height:1.45;font-size:12px}
 
-/* BoardUI-style native popover. Older engines keep the platform picker. */
-.workspace select option{background:#142233;color:#e3edf8}
+/* Accordion: Recycle & Legacy History */
+#recycle{min-width:0;padding:10px 4px 2px;border-top:1px solid var(--line);margin-top:10px}
+#recycle summary,#history-box summary{
+  font-size:13px;font-weight:600;color:var(--text-secondary);padding:4px;border-radius:8px;list-style-position:inside;
+}
+#recycle summary:hover,#history-box summary:hover{color:var(--text-primary)}
+#recycled{max-height:200px;overflow:auto;padding-top:4px}
+#recycled:empty::before{content:"暂无归档任务";display:block;padding:6px 4px;font-size:12px;color:var(--text-muted)}
+#recycled .row{margin:6px 0;font-size:12.5px;overflow-wrap:anywhere}
+#recycled .row span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--text-secondary)}
+#history-box{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.hist-item{display:flex;flex-direction:column;gap:6px;padding:8px 4px;border-bottom:1px solid var(--line);font-size:12.5px}
+.hist-item:last-child{border-bottom:0}
+.hist-title{color:var(--text-primary);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.hist-info small{color:var(--text-muted);font-size:11.5px}
+.hist-actions{display:flex;gap:5px;flex-wrap:wrap}
+.hist-actions button{padding:3px 9px;font-size:11.5px;border-radius:8px}
+
+/* Sidebar Connections with BoardUI 12x12 StatusDot */
+.connections{min-width:0;margin-top:auto;padding-top:12px}
+.connections .tools{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0}
+.connections .tool{
+  min-width:0;padding:8px 9px;border-radius:12px;background:var(--bg-secondary);
+  border:1px solid var(--line);display:grid;grid-template-columns:32px 1fr;gap:2px 10px;align-items:center;
+}
+.connections .tool .icon{
+  grid-row:1/3;height:32px;width:32px;border-radius:9px;display:grid;place-items:center;
+  background:var(--mint-soft);color:var(--c-add);font:700 14px var(--font-mono);
+}
+.connections .tool .icon.blue{background:var(--indigo-soft);color:var(--indigo)}
+.connections .tool>div:first-of-type small{display:none}
+.connections .tool b{font-size:13px;font-weight:600}
+.connections .tool-meta{grid-column:2;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.connections .tool-meta small{font-size:12px;font-weight:500}
+.connections .tool-meta .status-ok{color:var(--c-add)}
+.connections .tool-meta .status-warn{color:var(--text-notice)}
+.desk-tag{font-size:11px;color:var(--text-muted)}
+.connections #detect{width:100%;padding:7px;font-size:12.5px;border-radius:10px;margin-top:2px}
+
+/* BoardUI StatusDot (12x12 halo + 6px solid core) */
+.status-dot{display:inline-flex;width:12px;height:12px;flex:none;align-items:center;justify-content:center;border-radius:999px;background:var(--bg-tertiary)}
+.status-dot i{display:block;width:6px;height:6px;border-radius:999px;background:var(--text-muted)}
+.status-dot.ok{background:var(--mint-soft)}
+.status-dot.ok i{background:var(--mint)}
+.status-dot.warn{background:var(--warn-soft)}
+.status-dot.warn i{background:var(--warn)}
+
+/* Workspace & Workflow Segmented Stepper */
+.workflow{
+  list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:4px;padding:4px;margin:0 0 16px;
+  background:var(--bg-workflow);border:1px solid var(--line);border-radius:16px;
+}
+.flow-step{
+  display:flex;align-items:center;justify-content:center;gap:11px;
+  padding:11px 10px;border-radius:12px;font-size:14.5px;font-weight:600;
+  color:var(--text-secondary);transition:background-color .2s ease,color .2s ease,box-shadow .2s ease;
+}
+.flow-step small{display:block;font-size:11.5px;font-weight:400;color:var(--text-muted)}
+.flow-step i{
+  font:600 13px/28px var(--font-mono);min-width:28px;height:28px;text-align:center;
+  border-radius:8px;background:var(--bg-surface);color:var(--text-secondary);border:1px solid var(--line);
+}
+.flow-step.active{
+  background:var(--bg-workflow-active);color:var(--text-primary);
+  box-shadow:0 1px 4px rgba(0,0,0,.08),0 0 0 1px var(--line);
+}
+.flow-step.active i{background:var(--accent);color:#FFFFFF;border-color:transparent}
+
+/* Banners */
+#purge-status:not(:empty),#error:not(:empty),#notice:not(:empty){
+  margin:0 0 14px;padding:10px 14px;border-radius:12px;font-size:13px;
+  white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);
+}
+#purge-status:not(:empty){background:var(--bg-purge);color:var(--text-purge)}
+#error:not(:empty){background:var(--bg-error);color:var(--text-error)}
+#notice:not(:empty){background:var(--bg-notice);color:var(--text-notice)}
+
+/* Cards & Form Controls (iOS Grouped Inset Cards) */
+#compose{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,36%);
+  grid-template-areas:"heading heading" "fields agents" "limits agents" "launch agents" "help help";
+  gap:14px 18px;
+}
+.pane-heading{grid-area:heading;padding:2px 2px 4px}
+.pane-heading h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.3px}
+.task-fields{grid-area:fields}.limits{grid-area:limits}.agents{grid-area:agents}.launch-block{grid-area:launch}#help{grid-area:help}
+.task-fields,.settings-block,.launch-block,.stage-panel,.result-actions,.log-panel{
+  background:var(--bg-surface);border:1px solid var(--line);
+  border-radius:18px;padding:18px 20px;box-shadow:var(--shadow-card);
+}
+.workspace h3{margin:0;font-size:15px;font-weight:600}
+.muted,small,summary{color:var(--text-secondary);font-size:12.5px}
+label{display:block;font-weight:600;font-size:13.5px;margin:0 0 6px}
+label small{font-weight:400;margin-left:6px;color:var(--text-muted)}
+
+input[type=text],textarea{
+  width:100%;display:block;border-radius:11px;font:14px/1.55 var(--font-sans);
+  color:var(--text-primary);background:var(--bg-input);border:1px solid var(--line);
+  padding:9px 12px;transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease;
+}
+input[type=text]:focus,textarea:focus{
+  background:var(--bg-surface);border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring);outline:none;
+}
+textarea{resize:vertical;min-height:122px}
+::placeholder{color:var(--text-muted)}
+
+.grid-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:12px}
+.opt-card .row{flex-wrap:wrap;gap:4px;margin-bottom:7px}
+.opt-card b{font-size:13px;font-weight:600}
+
+/* Models Panel */
+.agents{border-top:3px solid var(--accent)}
+.settings-block>small{display:block;margin:4px 0 0;color:var(--text-muted)}
+.models{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}
+.models>div{
+  padding:14px;background:var(--bg-secondary);border:1px solid var(--line);
+  border-radius:14px;
+}
+.models>div>label{margin:0 0 10px;font-size:14px;font-weight:600;color:var(--indigo)}
+.models>div+div>label{color:var(--c-add)}
+.model-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(106px,35%);gap:8px;align-items:end;row-gap:4px}
+.model-pair:before{content:"模型";font-size:12px;font-weight:600;color:var(--text-secondary);grid-area:1/1}
+.model-pair>select{grid-area:2/1;min-width:0}
+.model-pair label{grid-area:1/2/3/3;margin:0;font-size:12px;font-weight:600;color:var(--text-secondary)}
+.models .row{margin-top:10px;gap:8px}
+.models button{font-size:12px;min-height:30px;padding:4px 10px;border-radius:8px;flex:none}
+.models small{font-size:11.5px;overflow-wrap:anywhere;color:var(--text-muted)}
+
+/* BoardUI Select & Native Popover */
+.workspace select{
+  width:100%;height:38px;border:1px solid var(--line-strong);border-radius:10px;
+  box-shadow:var(--shadow-xs);background:var(--bg-surface);color:var(--text-primary);
+  cursor:pointer;padding:6px 10px;font:500 13.5px/20px var(--font-sans);
+  text-overflow:ellipsis;transition:border-color .16s ease,box-shadow .16s ease;
+}
+.workspace select:enabled:hover{border-color:var(--accent)}
+.workspace select:disabled{color:var(--text-muted);background:var(--bg-secondary);cursor:not-allowed;box-shadow:none}
+.workspace select option{background:var(--bg-surface);color:var(--text-primary)}
 @supports (appearance:base-select) and selector(::picker(select)){
   .workspace select,.workspace select::picker(select){appearance:base-select}
-  .workspace select{
-    min-inline-size:0;max-inline-size:100%;align-items:center;gap:8px;
-    overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
-  }
+  .workspace select{min-inline-size:0;max-inline-size:100%;align-items:center;gap:8px;overflow:hidden;white-space:nowrap}
   .workspace select::picker-icon{
-    content:"";flex:none;width:7px;height:7px;margin:0 4px 4px auto;
-    border:solid #a8bfd7;border-width:0 1.5px 1.5px 0;rotate:45deg
+    content:"";flex:none;width:7px;height:7px;margin:0 4px 3px auto;
+    border:solid var(--text-secondary);border-width:0 1.5px 1.5px 0;rotate:45deg;transition:rotate .15s ease;
   }
-  .workspace select:open{border-color:var(--mint);box-shadow:0 0 0 3px #58e6ca20}
-  .workspace select:open::picker-icon{rotate:225deg;margin-block:4px 0;border-color:var(--mint)}
-  .workspace select:disabled::picker-icon{opacity:.42}
+  .workspace select:open{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
+  .workspace select:open::picker-icon{rotate:225deg;margin-block:3px 0;border-color:var(--accent)}
+  .workspace select:disabled::picker-icon{opacity:.4}
   .workspace select::picker(select){
-    color-scheme:dark;background:#111e2e;color:#e3edf8;
-    border:1px solid #435872;border-radius:13px;padding:5px;margin-block:5px;
-    box-shadow:0 14px 32px #02071080,0 3px 8px #02071055,inset 0 1px #ffffff08;
-    box-sizing:border-box;inline-size:max-content;min-inline-size:anchor-size(width);
+    background:var(--bg-popover);color:var(--text-primary);
+    backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+    border:1px solid var(--line-strong);border-radius:14px;padding:5px;margin-block:5px;
+    box-shadow:var(--shadow-dropdown);box-sizing:border-box;
+    inline-size:max-content;min-inline-size:anchor-size(width);
     max-inline-size:min(380px,calc(100vw - 24px));max-block-size:min(310px,45dvh);
-    overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
-    scrollbar-width:thin;scrollbar-color:#54718f transparent;
-    position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline
+    overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;
+    position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline;
   }
   .workspace select option{
-    display:flex;align-items:center;gap:10px;padding:9px 11px;min-height:40px;
-    margin:2px 0;border-radius:8px;background:transparent;line-height:1.5;
-    font-size:14px;font-weight:500;white-space:normal;overflow-wrap:anywhere;
-    cursor:pointer;scroll-margin:6px;unicode-bidi:plaintext
+    display:flex;align-items:center;gap:10px;padding:8px 10px;min-height:38px;
+    margin:2px 0;border-radius:9px;background:transparent;font-size:13.5px;font-weight:500;
+    white-space:normal;overflow-wrap:anywhere;cursor:pointer;unicode-bidi:plaintext;
   }
   .workspace select option::checkmark{display:none}
   .workspace select option::after{content:"";flex:none;width:14px;margin-inline-start:auto}
-  .workspace select option:checked{background:#153e3c;color:#7cf5db;font-weight:600}
-  .workspace select option:checked::after{content:"✓";font:bold 16px/1 "Segoe UI",sans-serif}
-  @media(hover:hover){
-    .workspace select option:enabled:hover{background:#263b54;color:#fff}
-    .workspace select option:checked:hover{background:#1c514b;color:#93ffe7}
-  }
-  .workspace select option:focus-visible{outline:2px solid #9cbfff;outline-offset:-2px}
-  .workspace select option:disabled{color:#94a6ba;cursor:not-allowed}
-  @media(max-width:560px){
-    .workspace select::picker(select){max-block-size:min(270px,42dvh)}
-    .workspace select option{min-height:44px;font-size:13px}
-  }
-  @media(forced-colors:active){
-    .workspace select option:checked{background:Highlight;color:HighlightText}
-    .workspace select option:focus-visible{outline-color:CanvasText}
-  }
+  .workspace select option:checked{background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .workspace select option:checked::after{content:"✓";font:700 14px/1 var(--font-sans)}
+  @media(hover:hover){.workspace select option:enabled:hover{background:var(--bg-hover)}}
 }
-/* BoardUI task actions */
-#jobs .history-row,#recycled .row{display:grid;grid-template-columns:minmax(0,1fr) 38px;gap:4px;align-items:center;padding-right:3px}
-#jobs .history-row>button{min-width:0;padding:10px}
-#jobs .job-meta{flex-wrap:wrap}
-#recycled .row span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#jobs .job-more,#recycled .job-more{display:grid;place-items:center;margin:0;padding:0;width:38px;height:38px;border-radius:10px;background:var(--board-surface);border:1px solid var(--board-edge);color:#c6d5e7;font:700 21px/1 "Segoe UI",sans-serif;box-shadow:var(--board-xs)}
-:is(#jobs,#recycled) .job-more:is(:hover,[aria-expanded=true]){background:#183735;border-color:#397873;color:var(--mint)}
-.job-actions:not([hidden]){position:fixed;z-index:10000;display:grid;gap:4px;box-sizing:border-box;width:min(204px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;overscroll-behavior:contain;background:var(--board-surface);padding:6px;border-radius:14px;border:1px solid var(--board-edge);box-shadow:0 12px 36px #02081099}
-.job-actions button{margin:0;width:100%;padding:10px 12px;min-height:42px;text-align:left;border:0;border-radius:8px;background:transparent;color:#e0ecfa;font-size:14px}
-.job-actions button:enabled:is(:hover,:focus-visible){background:#233b55}
-.job-actions .purge-job{color:#ffb0ba;background:#361f2a}
-.job-actions .purge-job:enabled:is(:hover,:focus-visible){background:#582937}
-.job-actions button:disabled{opacity:.7;cursor:not-allowed}
-.job-actions small{padding:4px 10px;color:#c6d5e7;line-height:1.55}
-.job-actions:focus-visible,.job-actions button:focus-visible{outline:2px solid var(--board-ring);outline-offset:-2px}
+
+/* BoardUI iOS Pill Switch for #confirm */
+.launch-block{background:var(--bg-launch)}
+.confirm{
+  display:flex;align-items:flex-start;gap:12px;margin:0 0 16px;
+  font-size:13px;font-weight:400;line-height:1.55;color:var(--text-secondary);cursor:pointer;
+}
+.board-switch{
+  appearance:none;-webkit-appearance:none;position:relative;flex:none;margin:2px 0 0;
+  width:44px;height:26px;border-radius:999px;cursor:pointer;
+  background:var(--bg-tertiary);border:1px solid var(--line);
+  transition:background-color .2s cubic-bezier(.22,1,.36,1),border-color .2s ease;
+}
+.board-switch::after{
+  content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:999px;
+  background:#FFFFFF;box-shadow:0 1px 3px rgba(0,0,0,.22),0 0 1px rgba(0,0,0,.08);
+  transition:transform .22s cubic-bezier(.22,1,.36,1);
+}
+.board-switch:checked{background:var(--mint);border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.board-switch:checked::after{transform:translateX(18px)}
+.board-switch:disabled{opacity:.45;cursor:not-allowed}
+#compose #start,#compose #demo{min-height:42px;border-radius:12px;flex:1}
+
+#help{background:var(--bg-surface);border:1px solid var(--line);border-radius:16px;padding:13px 18px;box-shadow:var(--shadow-card)}
+#help summary{font-weight:600;color:var(--text-primary)}
+#help p{margin:8px 0}
+
+/* Detail View */
+#detail{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+#title{margin:2px 0 0;font-size:21px;font-weight:700;letter-spacing:-.2px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:6em;overflow:auto;order:-4}
+#model-info{margin:0;color:var(--text-secondary);font-size:13px;overflow-wrap:anywhere;order:-3}
+#resume-options{order:-1}
+#resume{margin-top:14px;min-height:40px;border-radius:12px;padding:8px 20px}
+.stage-panel{order:-2;display:grid;grid-template-columns:1fr auto;gap:10px 18px;align-items:center}
+.stage-panel h3{grid-column:1/-1;margin:0;color:var(--text-secondary);font-size:12.5px;font-weight:600}
+#stage{color:var(--accent);font-size:15.5px;font-weight:600;overflow-wrap:anywhere}
+#count,#clock{white-space:nowrap;font:500 13px var(--font-mono);color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.board-rail{grid-column:1;height:6px;position:relative;border-radius:999px;overflow:hidden;background:var(--bg-tertiary)}
+.board-rail progress{position:absolute;inset:0;margin:0;opacity:0;width:100%;height:100%}
+#stage-fill{position:absolute;inset:0;border-radius:inherit;background:var(--accent);translate:-100% 0;transition:translate .5s cubic-bezier(.2,0,0,1)}
+.stage-panel .actions{grid-column:2;grid-row:2/4;display:flex;gap:8px;flex-wrap:wrap}
+.actions button{min-height:34px;font-size:13px;padding:6px 12px;border-radius:10px}
+#pause:enabled{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+#stop:enabled{color:var(--danger);border-color:var(--danger-soft)}
+#stop:enabled:hover{background:var(--danger-soft)}
+
+.result-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.result-actions:not(:has(button:not(:disabled))){display:none}
+.desk-btn{background:var(--bg-secondary)}
+#open-agy{color:var(--indigo)}
+#open-codex{color:var(--c-add)}
+
+#changes{background:var(--bg-surface);border:1px solid var(--line);border-radius:16px;padding:12px 16px;box-shadow:var(--shadow-card)}
+#changes summary{font-weight:600;color:var(--text-primary)}
+.change-list{margin:10px 0 2px;font:12.5px/1.65 var(--font-mono);max-height:140px;overflow:auto}
+.c-add{color:var(--c-add)}.c-mod{color:var(--c-mod)}.c-del{color:var(--c-del)}
+
+/* Agent Log Timeline & BoardUI Shimmer */
+.log-panel{min-width:0}
+.log-head{padding-bottom:12px;border-bottom:1px solid var(--line)}
+#feed{height:clamp(260px,44vh,580px);overflow:auto;margin-top:12px;padding-right:4px;scrollbar-gutter:stable;overflow-wrap:anywhere}
+#feed:empty:before{content:"暂无阶段记录";display:block;text-align:center;padding:44px 0;color:var(--text-muted)}
+.empty{display:grid;place-content:center;text-align:center;height:100%;color:var(--text-secondary)}
+.empty b{color:var(--text-primary);font-size:15.5px;margin:8px 0 4px}
+.event{border-left:2px solid var(--line-strong);padding:2px 14px 6px;margin:8px 0 18px}
+.agy{border-color:var(--indigo)}.codex{border-color:var(--mint)}
+.agy b{color:var(--indigo)}.codex b{color:var(--c-add)}
+.event .row{flex-wrap:wrap;gap:4px 12px}
+.live{border-left:2px dashed var(--accent);background:var(--bg-secondary);border-radius:0 12px 12px 0;padding:11px 14px}
+.pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:7px;animation:blink 1.2s infinite ease-in-out}
+@keyframes blink{0%,100%{opacity:.3}50%{opacity:1}}
+@keyframes shimmer{from{background-position:200% center}to{background-position:-100% center}}
+.agent-progress-loading-text{
+  color:transparent;
+  background-image:linear-gradient(100deg,var(--text-secondary) 16%,var(--text-secondary) 38%,var(--text-primary) 50%,var(--text-secondary) 62%,var(--text-secondary) 84%);
+  background-position:200% center;background-size:300% 100%;
+  background-clip:text;-webkit-background-clip:text;
+  animation:shimmer 3.2s linear infinite;
+}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-primary);font:13.5px/1.68 var(--font-sans);margin:6px 0}
+.cmd-pre{font:12px/1.55 var(--font-mono);background:var(--bg-code);padding:9px 11px;border-radius:10px;border:1px solid var(--line);color:var(--text-primary)}
+#dir{overflow-wrap:anywhere;font-size:12.5px}
+#dir:empty{display:none}
+.foot{padding:20px 4px 10px;text-align:center;font-size:12px;color:var(--text-muted)}
+
+/* Responsive Breakpoints */
+@media(max-width:1180px){
+  .layout{grid-template-columns:240px minmax(0,1fr);gap:16px}
+  #compose{grid-template-columns:minmax(0,1fr) 305px;gap:12px}
+  .task-fields,.settings-block,.launch-block,.stage-panel,.result-actions,.log-panel{padding:15px}
+}
+@media(max-width:1010px){
+  #compose{grid-template-columns:minmax(0,1fr);grid-template-areas:"heading" "fields" "limits" "agents" "launch" "help"}
+}
+@media(max-width:800px){
+  .topbar-inner{height:auto;min-height:58px;padding:8px 0}
+  .logo span{display:none}
+  .layout{grid-template-columns:minmax(0,1fr);gap:14px}
+  aside{position:static;min-height:0;max-height:none;padding:12px}
+  #jobs{max-height:200px;overflow:auto}
+  .stage-panel{grid-template-columns:minmax(0,1fr)}
+  .stage-panel .actions{grid-column:1/-1;grid-row:auto}
+  #feed{height:auto;min-height:220px;max-height:60vh}
+}
+@media(max-width:560px){
+  .badge{display:none}
+  .flow-step{flex-direction:column;text-align:center;gap:4px;padding:8px 4px;font-size:12.5px}
+  .flow-step small{font-size:10.5px}
+  .pane-heading h2{font-size:19px}
+  .grid-opts{grid-template-columns:minmax(0,1fr)}
+  .model-pair{grid-template-columns:minmax(0,1fr) minmax(88px,36%)}
+  .task-fields .row{flex-wrap:wrap}
+  .task-fields #source{flex:1}
+  .actions button{flex:1 1 110px}
+}
+@media(prefers-reduced-motion:reduce){
+  .pulse,.agent-progress-loading-text,.job-actions:not([hidden]){animation:none}
+  button,#stage-fill,.board-switch,.board-switch::after,.workspace select,.segmented button{transition:none}
+}
 </style></head>
-<body><main><header><div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6H7v24h7L26 18 14 6Z" stroke="#58e6ca"/><path d="M23 6l10 12-10 12" stroke="#89aefc"/></svg>DuoRun<span>双 AI 桌面编程协作台</span></div><span class="badge" id="ver">本机控制台 · v1.2.0</span></header>
-<div class="layout"><aside aria-label="任务导航"><div class="nav-head"><h3>任务中心</h3><span class="board-chip mode">串行执行</span></div><button id="new-job">＋ 新建任务</button><div class="nav-label">任务历史 <span id="job-total"></span></div><div id="jobs"></div><details id="recycle"><summary id="recycle-label">归档室（0）</summary><div id="recycled"></div></details><details id="history-box" hidden><summary id="history-sum">旧版成果</summary><div id="history-list"></div></details><div class="connections"><div class="nav-label">本机连接</div><div class="tools">
-  <div class="tool"><span class="icon blue">A</span><div><b>Antigravity</b><br><small>方案设计 · 独立审查</small></div><div class="tool-meta"><small id="agy">检测中</small><span class="desk-tag" id="agy-desk"></span></div></div>
-  <div class="tool"><span class="icon">&gt;_</span><div><b>Codex (ChatGPT)</b><br><small>代码实现 · 测试返修</small></div><div class="tool-meta"><small id="codex">检测中</small><span class="desk-tag" id="codex-desk"></span></div></div>
-  <button id="detect">重新检测</button>
-</div>
-</div></aside><div class="workspace"><ol class="workflow" aria-label="协作流程">
-<li class="flow-step" id="flow-plan"><i>01</i><div>方案规划<small>Antigravity</small></div></li>
-<li class="flow-step" id="flow-work"><i>02</i><div>开发与测试<small>Codex</small></div></li>
-<li class="flow-step" id="flow-review"><i>03</i><div>独立审查<small>Antigravity</small></div></li>
-</ol><div id="purge-status" role="status"></div><div id="error" role="alert"></div><div id="notice"></div>
+<body>
+<header class="topbar"><div class="topbar-inner">
+  <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6H7v24h7L26 18 14 6Z" stroke="#58e6ca"/><path d="M23 6l10 12-10 12" stroke="#89aefc"/></svg>DuoRun<span>双 AI 桌面编程协作台</span></div>
+  <div class="top-right">
+    <span class="badge" id="ver">本机控制台 · v1.3.0</span>
+    <div id="theme-switch" class="segmented" role="radiogroup" aria-label="外观模式">
+      <button type="button" role="radio" data-theme="light" aria-checked="true" data-selected="true">浅色</button>
+      <button type="button" role="radio" data-theme="dark" aria-checked="false" data-selected="false">深色</button>
+      <button type="button" role="radio" data-theme="auto" aria-checked="false" data-selected="false">自动</button>
+    </div>
+  </div>
+</div></header>
 
-<section id="compose"><div class="pane-heading"><h2>新建任务</h2><small class="board-chip">独立项目副本</small></div><div class="task-fields">
-<div class="row" style="margin-bottom:7px"><label for="source" style="margin:0">项目文件夹<small>留空则创建新项目</small></label><button id="use-last" class="link-btn" hidden>使用上次结果继续</button></div>
-<div class="row"><input type="text" id="source" placeholder="例如 D:\Projects\MyApp（留空创建空白项目）" autocomplete="off"><button id="pick" style="white-space:nowrap">浏览</button></div>
-<div class="row" style="margin:16px 0 7px"><b>任务目标</b><div class="chips"><small id="char-count">0 / 3000</small><button id="example" class="link-btn">填入示例</button></div></div>
-<textarea id="task" maxlength="3000" rows="5" aria-label="任务目标" placeholder="描述你想实现的功能、技术约束，以及明确的完成与测试验收标准。"></textarea>
-</div><div class="settings-block limits"><h3>执行设置</h3><div class="grid-opts">
-  <div class="opt-card"><div class="row"><b>自动返修上限</b><small id="budget">最多 7 次 CLI</small></div><select id="rounds" aria-label="返修上限"><option value="0">不返修 (3 次)</option><option value="1">1 轮 (5 次)</option><option value="2" selected>2 轮 (7 次)</option><option value="3">3 轮 (9 次)</option><option value="4">4 轮 (11 次)</option><option value="5">5 轮 (13 次)</option></select></div>
-  <div class="opt-card"><div class="row"><b>单阶段超时</b><small>防卡死保护</small></div><select id="timeout" aria-label="单阶段超时"><option value="10">10 分钟</option><option value="20" selected>20 分钟</option><option value="30">30 分钟</option><option value="45">45 分钟</option></select></div>
-</div>
-</div><div class="settings-block agents"><h3>模型与思考程度</h3><small>目录来自本机 CLI，可能有缓存，不代表可用额度或账号权限。</small><div class="models"><div><label for="model-agy">Gemini · Antigravity</label><div class="model-pair"><select id="model-agy"><option value="">沿用 CLI 设置</option></select><label>思考程度<select id="model-agy-effort" disabled><option value="">默认</option></select></label></div><div class="row"><small role="status" id="model-agy-status"></small><button type="button" id="model-agy-refresh">刷新</button></div></div><div><label for="model-codex">Codex</label><div class="model-pair"><select id="model-codex"><option value="">沿用 CLI 设置</option></select><label>思考程度<select id="model-codex-effort" disabled><option value="">默认</option></select></label></div><div class="row"><small role="status" id="model-codex-status"></small><button type="button" id="model-codex-refresh">刷新</button></div></div></div>
-</div><div class="launch-block"><label class="confirm"><input id="confirm" type="checkbox">我已移除敏感资料，允许两家 AI 服务处理任务和项目内容，并允许 Codex 在独立副本中修改代码、运行测试。</label>
-<div class="row"><button id="start">开始协作</button><button id="demo">模拟演示</button></div>
+<main><div class="layout">
+  <aside aria-label="任务导航">
+    <div class="nav-head"><h3>任务中心</h3><span class="board-chip mode">串行执行</span></div>
+    <button id="new-job">＋ 新建任务</button>
+    <div class="nav-label">任务历史 <span id="job-total"></span></div>
+    <div id="jobs"></div>
+    <details id="recycle"><summary id="recycle-label">归档室（0）</summary><div id="recycled"></div></details>
+    <details id="history-box" hidden><summary id="history-sum">旧版成果</summary><div id="history-list"></div></details>
+    <div class="connections">
+      <div class="nav-label">本机连接</div>
+      <div class="tools">
+        <div class="tool"><span class="icon blue">A</span><div><b>Antigravity</b><br><small>方案设计 · 独立审查</small></div><div class="tool-meta"><span class="status-dot" id="agy-dot" aria-hidden="true"><i></i></span><small id="agy">检测中</small><span class="desk-tag" id="agy-desk"></span></div></div>
+        <div class="tool"><span class="icon">&gt;_</span><div><b>Codex (ChatGPT)</b><br><small>代码实现 · 测试返修</small></div><div class="tool-meta"><span class="status-dot" id="codex-dot" aria-hidden="true"><i></i></span><small id="codex">检测中</small><span class="desk-tag" id="codex-desk"></span></div></div>
+        <button id="detect">重新检测</button>
+      </div>
+    </div>
+  </aside>
 
-</div><details id="help"><summary>首次配置、登录与桌面端联动说明</summary><div class="muted"><p>控制台会自动检查 CLI 版本与登录状态。若提示未登录，请在终端分别执行 <code>agy login</code> 和 <code>codex login</code>（PowerShell 如遇脚本策略限制请用 <code>codex.cmd login</code>）。</p><p>协作完成后，可直接点击右侧 <b>Antigravity 打开</b> 或 <b>Codex 打开</b> 在两款本地桌面客户端中检视或继续编辑同一副本目录。</p><a href="https://developers.openai.com/codex/cli/" target="_blank" rel="noreferrer">Codex CLI 指南</a>　<a href="https://antigravity.google/docs/getting-started/?app=antigravity&amp;tab=cli" target="_blank" rel="noreferrer">Antigravity CLI 指南</a></div></details>
-</section>
-<section id="detail" hidden><h2 id="title"></h2><p id="model-info"></p><div id="resume-options" class="settings-block" hidden><h3>继续任务 · 模型与思考程度</h3><small>目录来自本机 CLI，可能有缓存，不代表可用额度或账号权限。</small><div class="models"><div><label for="resume-agy">Gemini</label><div class="model-pair"><select id="resume-agy"><option value="">沿用 CLI 设置</option></select><label>思考程度<select id="resume-agy-effort" disabled><option value="">默认</option></select></label></div><div class="row"><small role="status" id="resume-agy-status"></small><button type="button" id="resume-agy-refresh">刷新</button></div></div><div><label for="resume-codex">Codex</label><div class="model-pair"><select id="resume-codex"><option value="">沿用 CLI 设置</option></select><label>思考程度<select id="resume-codex-effort" disabled><option value="">默认</option></select></label></div><div class="row"><small role="status" id="resume-codex-status"></small><button type="button" id="resume-codex-refresh">刷新</button></div></div></div><button id="resume">继续任务</button></div><div class="stage-panel"><h3>阶段进度</h3>
-<div class="row"><span id="stage" role="status">就绪</span><span id="count" class="stat"></span></div>
-<div class="board-rail"><span aria-hidden="true" id="stage-fill"></span><progress aria-label="任务阶段进度" id="progress" value="0" max="1"></progress></div>
-<div class="actions">
-  <button id="pause" disabled>阶段后暂停</button>
-  <button id="stop" disabled>停止</button>
-  </div></div><div class="result-actions"><h3>项目成果</h3><div class="actions">
-  <button id="open-agy" class="desk-btn" disabled title="在 Antigravity 桌面端中打开结果项目">Antigravity 打开</button>
-  <button id="open-codex" class="desk-btn" disabled title="在 ChatGPT / Codex 桌面端中打开结果项目">Codex 打开</button>
-  <button id="continue-btn" disabled title="将本次产出的 project 目录作为新任务的源文件夹">以此结果继续</button>
-  <button id="folder" disabled>打开结果目录</button>
+  <div class="workspace">
+    <ol class="workflow" aria-label="协作流程">
+      <li class="flow-step" id="flow-plan"><i>01</i><div>方案规划<small>Antigravity</small></div></li>
+      <li class="flow-step" id="flow-work"><i>02</i><div>开发与测试<small>Codex</small></div></li>
+      <li class="flow-step" id="flow-review"><i>03</i><div>独立审查<small>Antigravity</small></div></li>
+    </ol>
+    <div id="purge-status" role="status"></div>
+    <div id="error" role="alert"></div>
+    <div id="notice"></div>
+
+    <section id="compose">
+      <div class="pane-heading"><h2>新建任务</h2><small class="board-chip">独立项目副本</small></div>
+      <div class="task-fields">
+        <div class="row" style="margin-bottom:7px"><label for="source" style="margin:0">项目文件夹<small>留空则创建新项目</small></label><button id="use-last" class="link-btn" hidden>使用上次结果继续</button></div>
+        <div class="row"><input type="text" id="source" placeholder="例如 D:\Projects\MyApp（留空创建空白项目）" autocomplete="off"><button id="pick" style="white-space:nowrap">浏览</button></div>
+        <div class="row" style="margin:16px 0 7px"><b>任务目标</b><div class="chips"><small id="char-count">0 / 3000</small><button id="example" class="link-btn">填入示例</button></div></div>
+        <textarea id="task" maxlength="3000" rows="5" aria-label="任务目标" placeholder="描述你想实现的功能、技术约束，以及明确的完成与测试验收标准。"></textarea>
+      </div>
+
+      <div class="settings-block limits">
+        <h3>执行设置</h3>
+        <div class="grid-opts">
+          <div class="opt-card"><div class="row"><b>自动返修上限</b><small id="budget">最多 7 次 CLI</small></div><select id="rounds" aria-label="返修上限"><option value="0">不返修 (3 次)</option><option value="1">1 轮 (5 次)</option><option value="2" selected>2 轮 (7 次)</option><option value="3">3 轮 (9 次)</option><option value="4">4 轮 (11 次)</option><option value="5">5 轮 (13 次)</option></select></div>
+          <div class="opt-card"><div class="row"><b>单阶段超时</b><small>防卡死保护</small></div><select id="timeout" aria-label="单阶段超时"><option value="10">10 分钟</option><option value="20" selected>20 分钟</option><option value="30">30 分钟</option><option value="45">45 分钟</option></select></div>
+        </div>
+      </div>
+
+      <div class="settings-block agents">
+        <h3>模型与思考程度</h3>
+        <small>目录来自本机 CLI，可能有缓存，不代表可用额度或账号权限。</small>
+        <div class="models">
+          <div><label for="model-agy">Gemini · Antigravity</label><div class="model-pair"><select id="model-agy"><option value="">沿用 CLI 设置</option></select><label>思考程度<select id="model-agy-effort" disabled><option value="">默认</option></select></label></div><div class="row"><small role="status" id="model-agy-status"></small><button type="button" id="model-agy-refresh">刷新</button></div></div>
+          <div><label for="model-codex">Codex</label><div class="model-pair"><select id="model-codex"><option value="">沿用 CLI 设置</option></select><label>思考程度<select id="model-codex-effort" disabled><option value="">默认</option></select></label></div><div class="row"><small role="status" id="model-codex-status"></small><button type="button" id="model-codex-refresh">刷新</button></div></div>
+        </div>
+      </div>
+
+      <div class="launch-block">
+        <label class="confirm"><input id="confirm" class="board-switch" type="checkbox"><span>我已移除敏感资料，允许两家 AI 服务处理任务和项目内容，并允许 Codex 在独立副本中修改代码、运行测试。</span></label>
+        <div class="row"><button id="start">开始协作</button><button id="demo">模拟演示</button></div>
+      </div>
+
+      <details id="help"><summary>首次配置、登录与桌面端联动说明</summary><div class="muted"><p>控制台会自动检查 CLI 版本与登录状态。若提示未登录，请在终端分别执行 <code>agy login</code> 和 <code>codex login</code>（PowerShell 如遇脚本策略限制请用 <code>codex.cmd login</code>）。</p><p>协作完成后，可直接点击右侧 <b>Antigravity 打开</b> 或 <b>Codex 打开</b> 在两款本地桌面客户端中检视或继续编辑同一副本目录。</p><a href="https://developers.openai.com/codex/cli/" target="_blank" rel="noreferrer">Codex CLI 指南</a>　<a href="https://antigravity.google/docs/getting-started/?app=antigravity&amp;tab=cli" target="_blank" rel="noreferrer">Antigravity CLI 指南</a></div></details>
+    </section>
+
+    <section id="detail" hidden>
+      <h2 id="title"></h2>
+      <p id="model-info"></p>
+      <div id="resume-options" class="settings-block" hidden>
+        <h3>继续任务 · 模型与思考程度</h3>
+        <small>目录来自本机 CLI，可能有缓存，不代表可用额度或账号权限。</small>
+        <div class="models">
+          <div><label for="resume-agy">Gemini</label><div class="model-pair"><select id="resume-agy"><option value="">沿用 CLI 设置</option></select><label>思考程度<select id="resume-agy-effort" disabled><option value="">默认</option></select></label></div><div class="row"><small role="status" id="resume-agy-status"></small><button type="button" id="resume-agy-refresh">刷新</button></div></div>
+          <div><label for="resume-codex">Codex</label><div class="model-pair"><select id="resume-codex"><option value="">沿用 CLI 设置</option></select><label>思考程度<select id="resume-codex-effort" disabled><option value="">默认</option></select></label></div><div class="row"><small role="status" id="resume-codex-status"></small><button type="button" id="resume-codex-refresh">刷新</button></div></div>
+        </div>
+        <button id="resume">继续任务</button>
+      </div>
+
+      <div class="stage-panel">
+        <h3>阶段进度</h3>
+        <div class="row"><span id="stage" role="status">就绪</span><span id="count" class="stat"></span></div>
+        <div class="board-rail"><span aria-hidden="true" id="stage-fill"></span><progress aria-label="任务阶段进度" id="progress" value="0" max="1"></progress></div>
+        <div class="actions">
+          <button id="pause" disabled>阶段后暂停</button>
+          <button id="stop" disabled>停止</button>
+        </div>
+      </div>
+
+      <div class="result-actions">
+        <h3>项目成果</h3>
+        <div class="actions">
+          <button id="open-agy" class="desk-btn" disabled title="在 Antigravity 桌面端中打开结果项目">Antigravity 打开</button>
+          <button id="open-codex" class="desk-btn" disabled title="在 ChatGPT / Codex 桌面端中打开结果项目">Codex 打开</button>
+          <button id="continue-btn" disabled title="将本次产出的 project 目录作为新任务的源文件夹">以此结果继续</button>
+          <button id="folder" disabled>打开结果目录</button>
+        </div>
+      </div>
+
+      <details id="changes" hidden><summary id="changes-sum">文件变更统计</summary><div id="changes-list" class="change-list"></div></details>
+
+      <div class="log-panel">
+        <div class="row log-head"><h3>协作记录</h3><span class="stat" id="clock">00:00</span></div>
+        <div tabindex="0" aria-label="阶段日志" id="feed" aria-live="polite"><div class="empty"><b>等待第一项任务</b>Antigravity 规划 → Codex 开发与测试 → Antigravity 独立审查 → 按需自动返修<br>支持实时流式进度与一键拉起本地双桌面端，可先试用模拟演示。</div></div>
+      </div>
+      <div id="dir" class="muted"></div>
+    </section>
+  </div>
 </div>
-</div><details id="changes" hidden><summary id="changes-sum">文件变更统计</summary><div id="changes-list" class="change-list"></div></details>
-<div class="log-panel"><div class="row log-head"><h3>协作记录</h3><span class="stat" id="clock">00:00</span></div><div tabindex="0" aria-label="阶段日志" id="feed" aria-live="polite"><div class="empty"><b>等待第一项任务</b>Antigravity 规划 → Codex 开发与测试 → Antigravity 独立审查 → 按需自动返修<br>支持实时流式进度与一键拉起本地双桌面端，可先试用模拟演示。</div></div>
-</div><div id="dir" class="muted"></div></section></div></div>
 <div class="foot muted">正式协作在 DuoRun-Projects 的独立副本中运行。请仅选择可信项目，先备份并移除敏感资料。阶段后暂停会等待当前阶段结束，停止会取消当前任务。运行期间请保留启动窗口。</div>
 </main><script src="/ui.js"></script></body></html>

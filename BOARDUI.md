@@ -1,12 +1,18 @@
 # BoardUI 原生组件移植说明
 
-DuoRun 在 index.html 与 ui.js 中移植了 [BoardUI 免费组件](https://github.com/BoardUI/boardui/tree/8190cb4318307e7c3ed193e2a6bc6c18fcc73517/components/base) 的部分布局、样式与动画。固定提交为 `8190cb4318307e7c3ed193e2a6bc6c18fcc73517`。版权所有 © 2026 Mertcan Dundar Esmergul (BoardUI)。随附未改动的 [MIT 许可](BOARDUI-LICENSE.txt)。
+DuoRun 在 [index.html](index.html) 与 [ui.js](ui.js) 中移植了 [BoardUI 免费组件](https://github.com/BoardUI/boardui/tree/8190cb4318307e7c3ed193e2a6bc6c18fcc73517/components/base) 的设计 Token、布局、样式与交互规范。固定提交为 `8190cb4318307e7c3ed193e2a6bc6c18fcc73517`。版权所有 © 2026 Mertcan Dundar Esmergul (BoardUI)。随附未改动的 [MIT 许可](BOARDUI-LICENSE.txt)。
 
 | 上游源码（相对仓库根目录） | DuoRun 中的实现 |
 | --- | --- |
-| components/base/badges/chip.tsx | .board-chip 移植 Caption 的行高、字距、内边距、圆角及语义色对，应用于队列模式与任务状态。 |
-| components/base/buttons/button.tsx | 新建、主要操作及辅助按钮移植 medium/small 的内联对齐、尺寸、阴影和键盘焦点环，适配中文宽度。 |
-| components/base/select/select.tsx | 选择框采用触发器边框、阴影、焦点、禁用和过渡样式，保留浏览器原生选项和键盘交互。 |
-| components/base/progress/progress.tsx | .board-rail 和 #stage-fill 使用 6px 轨道、圆角裁切及 500ms 平移动画，支持减少动态效果，原生 progress 提供可访问语义。 |
+| styles/theme.css & styles/globals.css | 浅色 / 深色双套语义 Token（iOS 生态色板）、层级阴影（`--shadow-sidebar`、`--shadow-card`、`--shadow-dropdown`）、`.agent-progress-loading-text` AI 流光文字与 View Transition 圆形主题切换。 |
+| components/base/buttons/button.tsx & icon-button.tsx | Primary 蓝色渐变高光按钮、Secondary 细边卡片按钮、Danger 红色按钮及按压缩放动效，适配中文宽度与紧凑操作区。 |
+| components/base/badges/chip.tsx, counter.tsx & status-dot.tsx | `.board-chip` 状态胶囊（运行中/排队中/已暂停/需处理）、计数器徽章及 `.status-dot` 12×12 光晕连接指示灯。 |
+| components/base/switch/switch.tsx | `.board-switch` 移植胶囊拨动开关的轨道、圆角滑块、内高光阴影及弹性平移动画，作用于 `#confirm` 原生复选框。 |
+| components/base/segmented-control/segmented-control.tsx | `#theme-switch` 顶部外观切换器（浅色 / 深色 / 自动）与 `.workflow` 协作阶段分段条，保留键盘焦点与 `aria-checked` 语义。 |
+| components/base/input/input.tsx & textarea/textarea.tsx | 柔和填充输入框与文本域容器，支持系统蓝聚焦环（`:focus-visible`）及字数统计。 |
+| components/base/select/select.tsx & dropdown/menu-styles.ts | `.workspace select` 与 `.job-actions` 弹出菜单采用毛玻璃表面、同心圆角（`14px` 面板 / `10px` 选项行）、缩放淡入动效及原生键盘导航。 |
+| components/base/progress/progress.tsx | `.board-rail` 与 `#stage-fill` 使用 6px 圆角轨道、弹性平移动画，支持减少动态效果，原生 `progress` 提供可访问语义。 |
+| components/base/accordion/accordion.tsx | `#recycle`（归档室）、`#changes`（文件变更）、`#help`（首次配置说明）与命令记录 `<details>` 采用分组折叠卡片与柔和分隔线。 |
+| components/application/agent-log/agent-log.tsx | `.event` 与 `.event.live` 实时协作事件时间线，带脉冲指示灯与流光进行态标题。 |
 
-颜色映射到 DuoRun 深色主题。任务导航、工作区分区及响应式排列为 DuoRun 自行实现。没有引入上游 React、Tailwind、聊天示例或运行时依赖。源码通过 GitHub 固定提交的文件对象哈希校验，未执行上游脚本。
+颜色与圆角规范结合 iOS Human Interface Guidelines（浅色默认 `#F2F2F7` 画布 / `#FFFFFF` 分组卡片 / `#007AFF` 系统蓝；深色 `#000000` 画布 / `#1C1C1E` 卡片 / `#0A84FF` 系统蓝）。任务导航、工作区分区及响应式排列为 DuoRun 自行实现。没有引入上游 React、Tailwind、聊天示例或运行时依赖。源码通过 GitHub 固定提交的文件对象校验，未执行上游脚本。

@@ -204,3 +204,30 @@ test('历史和归档始终展示更多操作，受保护项说明原因',async(
     assert.match(menu.children[2].textContent,/取消排队|记录版本/);
   }
 });
+
+test('iOS 外观切换与 BoardUI 组件标记在无浏览器 API 时安全工作',async()=>{
+  assert.match(html,/id="theme-switch"/);
+  assert.match(html,/id="confirm" class="board-switch"/);
+  assert.match(html,/class="status-dot" id="agy-dot"/);
+  assert.match(html,/class="board-rail"/);
+  assert.match(html,/<svg width="36" height="36" viewBox="0 0 36 36"/);
+  const {el,context}=await client();
+  const btns=['light','dark','auto'].map(t=>({dataset:{theme:t},attrs:{},setAttribute(k,v){this.attrs[k]=v}}));
+  el['theme-switch'].children=btns;
+  let dark=false;
+  context.document.documentElement={classList:{toggle:(cls,force)=>{if(cls==='dark')dark=force}}};
+  context.matchMedia=()=>({matches:true});
+  context.applyTheme('dark');
+  assert.equal(dark,true);
+  assert.equal(btns[1].dataset.selected,'true');
+  assert.equal(btns[1].attrs['aria-checked'],'true');
+  context.applyTheme('light');
+  assert.equal(dark,false);
+  assert.equal(btns[0].dataset.selected,'true');
+  context.applyTheme('auto');
+  assert.equal(dark,true);
+  assert.equal(btns[2].dataset.selected,'true');
+  context.render({...idle,tools:{agy:'已就绪',codex:'未检测到'},toolDetails:{agy:{ok:true,auth:'ok'},codex:{ok:false}}});
+  assert.equal(el['agy-dot'].className,'status-dot ok');
+  assert.equal(el['codex-dot'].className,'status-dot warn');
+});
