@@ -1,6 +1,6 @@
 @echo off
 setlocal DisableDelayedExpansion
-title DuoRun v1.5.8
+title DuoRun v1.5.9
 pushd "%~dp0" || exit /b 1
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy RemoteSigned -File ".\scripts\launch.ps1"
 set "rc=%errorlevel%"
