@@ -393,8 +393,7 @@ function render(s){
   const pausedStep=viewing&&s.paused&&!finished?
     (!doneSet.has('plan')?'plan':!doneSet.has('work')?'work':'review'):'';
   const wf=$('workflow');
-  if(wf){
-    wf.dataset=wf.dataset||{};
+  if(wf?.dataset){
     wf.dataset.step=active||pausedStep||'';
     wf.dataset.state=active?'running':pausedStep?'paused':finished?'done':'idle';
   }

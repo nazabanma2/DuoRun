@@ -7,7 +7,9 @@ const code=fs.readFileSync(path.join(__dirname,'..','ui.js'),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const idle={phase:'就绪',running:false,paused:false,events:[],history:[],changes:{total:0}};
 function element(){
+  const data={};
   return {value:'',checked:false,textContent:'',style:{},children:[],
+    get dataset(){return data},
     append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes},focus(){}};
 }
 async function client(response=()=>idle){

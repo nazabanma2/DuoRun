@@ -4,6 +4,13 @@
 
 ---
 
+## [1.3.2] - 2026-12-17
+
+### 问题修复 (Fixed)
+- **修复浏览器端误报「连接中断」的问题**：`ui.js` 在 `v1.3.1` 中对 `wf.dataset` 执行了赋值操作；由于真实浏览器 DOM 的 `HTMLElement.prototype.dataset` 为只读 getter，严格模式下会抛出 `TypeError` 并被 `api()` 误判为连接中断。现已改为仅读写 `wf.dataset` 属性，并在 `tests/ui.test.js` 中将桩对象的 `dataset` 加固为只读 getter 以防止同类回归。
+
+---
+
 ## [1.3.1] - 2026-12-17
 
 ### 优化 (Improved)
