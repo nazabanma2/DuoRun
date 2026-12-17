@@ -1,6 +1,6 @@
-# Gemini 交接 · DuoRun 1.5.5
+# Gemini 交接 · DuoRun 1.5.6
 
-先读 [AGENTS.md](AGENTS.md) 和 [操作说明](README.txt)。当前基线为 `v1.5.5`（提交 `19fa11c`），Windows 自动同步（`DuoRunAutoSync`）保持暂停。下一个补丁版为 `1.5.6`。
+先读 [AGENTS.md](AGENTS.md) 和 [操作说明](README.txt)。当前基线为 `v1.5.6`，Windows 自动同步（`DuoRunAutoSync`）保持暂停。下一个补丁版为 `1.5.7`。
 
 ## 从哪里接手
 
@@ -13,6 +13,7 @@
   - `quota.js` 与 `POST /quota` 聚合 Antigravity（`agy usage`）和 Codex（本地 `.codex/sessions` 只读扫描）剩余额度，带令牌校验且不消耗模型额度。
 - `index.html`、`ui.js` 与 [BoardUI 原生移植](BOARDUI.md) 负责前端交互：
   - 保留原生 HTML/CSS/JS 零依赖架构与原 DuoRun Logo、favicon；侧栏「本机连接」已替换为抠图优化后的内嵌 `64×64` 透明 PNG（Gemini 与 Codex）。
+  - 任务中心跟随页面滚动，长任务历史局部滚动。本机连接根据串行队列中实际运行的阶段显示助手高亮与交接方向，查看历史不改变指示。
   - 顶部三阶段协作条支持规划→开发→审查流动光效、返修双向回传与 `#flow-narration` 实时旁白；协作记录采用纯 DOM `renderMarkdown` 渲染（禁用 `innerHTML`）与命令失败计数折叠；支持 4 个高频任务预设与 `Ctrl+K` / `⌘K` 快捷命令面板。
   - `#bg-wave` 独立于鼠标交互以舒缓流速运行（已移除 `prefers-reduced-motion: reduce` 提前退出，兼容 Windows `MinAnimate=0` 环境，后台标签页自动降载）；全局 `#cursor-glow`（`240px`，浅/深色 `--spot-color` 透明度 `0.14`）全屏响应鼠标泛光，离开窗口自动淡出。
 - `cleanup.js` 核验归档与彻底删除范围：归档可撤销，彻底删除经预览及两次确认，仅清理任务记录与可证实独占的副本、日志及成果，绝不改动原始项目、共享或归属不明文件，危险链接拒绝处理。
@@ -31,4 +32,4 @@ $env:DUORUN_NO_OPEN = '1'
 
 打开启动窗口给出的完整本机地址。用模拟演示检查排队、暂停、重启后继续、引用原项目（只读）按需带入、Markdown 日志折叠、额度展示与 `Ctrl+K` 面板；用任务右侧「⋯」检查归档、默认折叠的归档室、取消归档和红色删除项（仅在模拟数据上测试删除）。
 
-当前 `v1.5.5` 的[完整离线回归](AGENTS.md)（`selftest.js`、`tests/regression.test.js`、`tests/offline.test.js`、`tests/ui.test.js`）**共 73 项全部通过**。未验证项：本机真实浏览器窗口尚未对 `v1.5.3`–`v1.5.5` 的点阵流速与全屏泛光做实屏截图复核；未经用户明确授权，未调用真实 CLI 或消耗模型额度。
+当前 `v1.5.6` 的[完整离线回归](AGENTS.md)共 76 项全部通过。已用隔离的 Start.cmd 演示检查侧栏随页面滚动及深色模式下的规划、返修、空闲状态。未实屏复核最后调整的方向箭头和减少动态效果模式，未调用真实模型。

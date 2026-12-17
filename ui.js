@@ -502,7 +502,25 @@ function openPalette(){
   if(!p||!inp)return;
   paletteIdx=0;inp.value='';p.hidden=false;drawPalette('');inp.focus();
 }
+function renderConnections(s){
+  // The selected history entry can differ from the single running job.
+  const phase=s.jobs
+    ? (s.busy&&s.jobs.find(j=>/^(Antigravity|Codex) · /.test(j.phase))?.phase)
+    : (s.running&&s.phase);
+  const match=phase&&/^(Antigravity|Codex) · (规划|开发与测试|独立审查|返修|复审)/.exec(phase);
+  const panel=$('connections'),stage=$('connection-stage');
+  const agent=match?(match[1]==='Codex'?'codex':'agy'):'';
+  const up=agent==='agy'&&match[2]!=='规划';
+  const label=match?match[2].replace('开发与测试','开发').replace('独立审查','审查')+'中'+(up?' ↑':' ↓'):'';
+  if(panel.dataset.agent===agent&&stage.textContent===label)return;
+  panel.dataset.agent=agent;
+  panel.dataset.direction=!agent?'':up?'up':'down';
+  stage.textContent=label;
+}
+
+let liveRow;
 function render(s){
+  renderConnections(s);
   if(s.jobs){
     if(!catalogStarted&&typeof s.offline==='boolean'){
       catalogStarted=true;
@@ -675,9 +693,20 @@ function render(s){
   const box=$('feed');
   const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<70;
   const liveKey=s.live?`${s.live.who}:${s.live.phase}:${s.live.status}:${s.live.preview}`:'';
-  const stamp=`${s.id}-${s.start}-${s.events.length}-${liveKey}`;
+  const stamp=`${s.id}-${s.start}-${s.events.length}-${s.running}-${liveKey}`;
   if(stamp===lastStamp)return;
   lastStamp=stamp;
+  // Patch streaming text in place. Keep expanded commands, scroll position
+  // and completed entries intact while the same stage is producing output.
+  const liveId=s.running&&s.live&&JSON.stringify([s.id,s.start,s.events.length,s.live.who,s.live.phase]);
+  if(liveId&&liveRow?.id===liveId){
+    liveRow.status.textContent=s.live.status;
+    liveRow.preview.textContent=s.live.preview||'';
+    liveRow.preview.hidden=!s.live.preview;
+    if(nearBottom)box.scrollTop=box.scrollHeight;
+    return;
+  }
+  liveRow=null;
 
   if(!s.events.length&&!s.live){
     box.replaceChildren();
@@ -702,8 +731,10 @@ function render(s){
     const title=node('b',({agy:'Antigravity · ',codex:'Codex · '})[s.live.who]+s.live.phase,'agent-progress-loading-text');
     const left=node('span');left.append(node('span','','pulse'),title);
     head.append(left,node('small','实时进行中'));
-    lv.append(head,node('small',s.live.status));
-    if(s.live.preview)lv.append(node('pre',s.live.preview));
+    const status=node('small',s.live.status),preview=node('pre',s.live.preview);
+    preview.hidden=!s.live.preview;
+    liveRow={id:liveId,status,preview};
+    lv.append(head,status,preview);
     box.append(lv);
   }
   if(nearBottom)box.scrollTop=box.scrollHeight;
@@ -830,7 +861,7 @@ function initAmbientMotion(){
   const canvas=$('bg-wave');
   const ctx=canvas?.getContext?.('2d');
   if(!canvas||!ctx)return;
-  let raf=0,t0=0;
+  let t0=0,lastFrame=-Infinity;
   const draw=time=>{
     const dpr=Math.min(2,globalThis.devicePixelRatio||1);
     const w=globalThis.innerWidth||1200,h=globalThis.innerHeight||800;
@@ -861,10 +892,14 @@ function initAmbientMotion(){
   if(typeof globalThis.requestAnimationFrame!=='function'){draw(0);return}
   const tick=now=>{
     if(!t0)t0=now;
-    if(document.visibilityState!=='hidden')draw((now-t0)/1000);
-    raf=globalThis.requestAnimationFrame(tick);
+    // Leave the compositor headroom for native scrolling and card motion.
+    if(document.visibilityState!=='hidden'&&now-lastFrame>=32){
+      draw((now-t0)/1000);
+      lastFrame=now;
+    }
+    globalThis.requestAnimationFrame(tick);
   };
-  raf=globalThis.requestAnimationFrame(tick);
+  globalThis.requestAnimationFrame(tick);
   globalThis.addEventListener?.('resize',()=>{if(document.visibilityState==='hidden')draw(0)});
 }
 async function poll(){

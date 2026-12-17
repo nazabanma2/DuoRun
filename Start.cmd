@@ -1,7 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
-title DuoRun v1.5.5
+title DuoRun v1.5.6
 cd /d "%~dp0"
 where node >nul 2>nul
 if errorlevel 1 goto :nonode

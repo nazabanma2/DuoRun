@@ -6,6 +6,47 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const code=fs.readFileSync(path.join(__dirname,'..','ui.js'),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const idle={phase:'就绪',running:false,paused:false,events:[],history:[],changes:{total:0}};
+
+test('本机连接随实际协作方交接，暂停、停止和结束时还原',async()=>{
+  const {el,context}=await client();
+  const panel=el.connections;
+  assert.equal(panel.dataset.agent,'');
+  for(const [phase,agent,label] of [['Antigravity · 规划','agy','规划'],['Codex · 开发与测试','codex','开发'],['Antigravity · 独立审查','agy','审查'],['Codex · 返修 1','codex','返修'],['Antigravity · 复审 1','agy','复审']]){
+    context.render({...idle,phase,running:true});
+    assert.equal(panel.dataset.agent,agent);
+    assert.equal(panel.dataset.direction,/审查|复审/.test(label)?'up':'down');
+    assert.ok(el['connection-stage'].textContent.includes(label));
+  }
+  for(const phase of ['已暂停','正在停止','等待额度','排队中','审查通过']){
+    context.render({...idle,phase,running:phase==='正在停止'});
+    assert.equal(panel.dataset.agent,'');
+    assert.equal(el['connection-stage'].textContent,'');
+  }
+});
+
+test('浏览历史不影响正在运行的连接动效，排队任务不会抢占',async()=>{
+  const {context,el}=await client();
+  const jobs=['排队中','已暂停','Codex · 开发与测试'].map((phase,i)=>({phase,id:String(i),title:'demo',created:1}));
+  context.render({...idle,id:'1',phase:'已暂停',jobs,busy:true});
+  assert.equal(el.connections.dataset.agent,'codex');
+  context.render({...idle,jobs,busy:false});
+  assert.equal(el.connections.dataset.agent,'');
+});
+
+test('任务中心随文档滚动，长历史局部滚动，实时预览不重建之前的命令',async()=>{
+  const sidebar=html.match(/\naside\{([^}]+)\}/)[1];
+  assert.doesNotMatch(sidebar,/sticky|overflow:auto|max-height/);
+  assert.match(html,/#jobs\{[^}]*max-height:[^}]*overflow:auto/);
+  assert.match(html,/@keyframes relayTravel/);
+  assert.match(html,/@media\(prefers-reduced-motion:reduce\)[\s\S]*animation:relaySoft/);
+  const {context,el}=await client();
+  const s={...idle,running:true,events:[{who:'codex',phase:'开发',text:'记录',commands:[{command:'npm test',code:0}]}],live:{who:'agy',phase:'审查',status:'检查'}};
+  context.render(s);
+  const first=el.feed.children[0];
+  context.render({...s,live:{...s.live,preview:'下一行'}});
+  assert.equal(el.feed.children[0],first);
+  assert.equal(el.feed.children.at(-1).children.at(-1).textContent,'下一行');
+});
 function element(){
   const data={};
   return {value:'',checked:false,textContent:'',style:{},children:[],

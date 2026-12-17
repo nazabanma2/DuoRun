@@ -1,9 +1,10 @@
-﻿DuoRun 1.5.5  |  Windows 双 AI 桌面编程协作台
+﻿DuoRun 1.5.6  |  Windows 双 AI 桌面编程协作台
 
 开发必读  https://github.com/nazabanma2/DuoRun/blob/main/AGENTS.md
 Gemini 交接  https://github.com/nazabanma2/DuoRun/blob/main/GEMINI_HANDOFF.md
 
 任务管理
+• 任务中心随页面滚动，长历史列表可单独滚动。任务运行时，本机连接高亮当前助手，向下表示交给 Codex，向上表示交回 Antigravity。查看历史时仍显示实际运行进度。
 • 点击任务右侧的「⋯」打开归档或彻底删除菜单。归档室中可取消归档。
 • 归档室默认折叠，兼容原回收区。归档保留任务、进度和成果。取消归档只放回列表，暂停的任务需要手动继续。
 • 运行中或排队的任务须先停止或取消排队。彻底删除须预览并再次确认，无法撤销。只清理记录和可核验的任务专属副本、日志、报告与产物，绝不清理原始项目。旧任务缺少归属凭据，或副本被用作来源、内容后来变更时，按预览保留文件。遇到链接等不安全情形拒绝清理。中途失败可能已移除部分文件，记录保留供重试。
@@ -16,7 +17,7 @@ Gemini 交接  https://github.com/nazabanma2/DuoRun/blob/main/GEMINI_HANDOFF.md
 • “以此结果继续”会另建任务。要从保存点续跑请选择原任务中的“继续任务”。
 
 版本信息
-• 当前版本：v1.5.5（更新日志见同目录 CHANGELOG.md）
+• 当前版本：v1.5.6（更新日志见同目录 CHANGELOG.md）
 • 界面外观：基于 BoardUI 组件规范的 iOS 生态风格界面，支持顶部「浅色 / 深色 / 自动」一键切换，内置独立动态点阵背景、全屏柔和鼠标泛光、本机额度展示、4 个任务预设、Ctrl+K / ⌘K 命令面板及安全 Markdown 协作日志。
 • 核心定位：联动本机 Antigravity 桌面端/CLI 与 ChatGPT (Codex) 桌面端/CLI，对同一任务自动完成“规划 → 开发与测试 → 独立审查 → 按需返修”，并一键在两款桌面端中打开成品继续协作。
 
