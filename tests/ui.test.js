@@ -36,6 +36,8 @@ test('浏览历史不影响正在运行的连接动效，排队任务不会抢�
 test('任务中心随文档滚动，长历史局部滚动，实时预览不重建之前的命令',async()=>{
   const sidebar=html.match(/\naside\{([^}]+)\}/)[1];
   assert.doesNotMatch(sidebar,/sticky|overflow:auto|max-height/);
+  assert.match(html,/\.topbar\{[^}]*position:sticky;top:0/);
+  assert.doesNotMatch(html,/\.topbar,main\{position:relative/);
   assert.match(html,/#jobs\{[^}]*max-height:[^}]*overflow:auto/);
   assert.match(html,/@keyframes relayTravel/);
   assert.match(html,/@media\(prefers-reduced-motion:reduce\)[\s\S]*animation:relaySoft/);

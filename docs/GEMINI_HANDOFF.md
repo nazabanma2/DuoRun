@@ -1,6 +1,6 @@
-# Gemini 交接 · DuoRun 1.5.7
+# Gemini 交接 · DuoRun 1.5.8
 
-先读 [AGENTS.md](../AGENTS.md) 和 [操作说明](../README.txt)。当前基线为 `v1.5.7`，Windows 自动同步（`DuoRunAutoSync`）保持暂停。下一个补丁版为 `1.5.8`。
+先读 [AGENTS.md](../AGENTS.md) 和 [操作说明](../README.txt)。当前基线为 `v1.5.8`，Windows 自动同步（`DuoRunAutoSync`）保持暂停。下一个补丁版为 `1.5.9`。
 
 ## 本次已发布改动（v1.5.7）
 
