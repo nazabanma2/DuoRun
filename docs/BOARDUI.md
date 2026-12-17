@@ -1,6 +1,6 @@
 # BoardUI 原生组件移植说明
 
-DuoRun 在 [index.html](index.html) 与 [ui.js](ui.js) 中移植了 [BoardUI 免费组件](https://github.com/BoardUI/boardui/tree/8190cb4318307e7c3ed193e2a6bc6c18fcc73517/components/base) 的设计 Token、布局、样式与交互规范。固定提交为 `8190cb4318307e7c3ed193e2a6bc6c18fcc73517`。版权所有 © 2026 Mertcan Dundar Esmergul (BoardUI)。随附未改动的 [MIT 许可](BOARDUI-LICENSE.txt)。
+DuoRun 在 [index.html](../app/ui/index.html) 与 [ui.js](../app/ui/ui.js) 中移植了 [BoardUI 免费组件](https://github.com/BoardUI/boardui/tree/8190cb4318307e7c3ed193e2a6bc6c18fcc73517/components/base) 的设计 Token、布局、样式与交互规范。固定提交为 `8190cb4318307e7c3ed193e2a6bc6c18fcc73517`。版权所有 © 2026 Mertcan Dundar Esmergul (BoardUI)。随附未改动的 [MIT 许可](../BOARDUI-LICENSE.txt)。
 
 | 上游源码（相对仓库根目录） | DuoRun 中的实现 |
 | --- | --- |

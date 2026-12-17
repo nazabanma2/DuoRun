@@ -2,7 +2,7 @@
 // Offline tests. No account access or AI requests.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {spawn}=require('node:child_process');
-const {VERSION,pipeline,codexResult,agyResult,copyProject,snapshot,diffFiles,marker,isTestCommand,clean,run}=require('./core');
+const {VERSION,pipeline,codexResult,agyResult,copyProject,snapshot,diffFiles,marker,isTestCommand,clean,run}=require('../app/server/core');
 const good={text:'报告\nTESTED',commands:[{command:'node --test',code:0,tail:'3 pass'}]};
 
 async function check(list,rounds=1,extra={}){
@@ -114,7 +114,7 @@ test('副本跳过常见密钥与依赖，但保留 auth/tokens 业务源码与 
     assert.equal(fs.existsSync(path.join(to,'auth','login.js')),true);
     fs.writeFileSync(path.join(to,'a.js'),'2');
     assert.equal(fs.readFileSync(path.join(from,'a.js'),'utf8'),'1');
-    assert.throws(()=>copyProject(__dirname,to));
+    for(const sub of ['..','../app/ui','../scripts','../docs','.'])assert.throws(()=>copyProject(path.resolve(__dirname,sub),to),/DuoRun 自身目录/);
     assert.throws(()=>copyProject(path.join(tmp,'not-exist'),to),/不存在/);
   }finally{fs.rmSync(tmp,{recursive:true,force:true})}
 });
@@ -158,7 +158,7 @@ test('进程流式行回调、取消与超时',async()=>{
 test('本地 HTTP 服务安全校验与状态接口联调',async t=>{
   const home=fs.mkdtempSync(path.join(os.tmpdir(),'duorun-state-'));
   t.after(()=>fs.rmSync(home,{recursive:true,force:true,maxRetries:5}));
-  const child=spawn(process.execPath,[path.join(__dirname,'server.js')],{
+  const child=spawn(process.execPath,[path.join(__dirname,'../app/server/server.js')],{
     cwd:__dirname,
     env:{...process.env,HOME:home,USERPROFILE:home,DUORUN_NO_OPEN:'1',DUORUN_OFFLINE:'1'},
     stdio:['ignore','pipe','pipe']
@@ -178,6 +178,8 @@ test('本地 HTTP 服务安全校验与状态接口联调',async t=>{
     const [origin,tok]=url.split('/#');
     const htmlRes=await fetch(origin+'/');
     assert.equal(htmlRes.status,200);
+    assert.equal(await (await fetch(origin+'/ui.js')).text(),fs.readFileSync(path.join(__dirname,'../app/ui/ui.js'),'utf8'));
+    assert.equal((await fetch(origin+'/server.js')).status,403);
     assert.match(await htmlRes.text(),new RegExp('v'+VERSION.replace(/\./g,'\\.')));
     const denyRes=await fetch(origin+'/state',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'});
     assert.equal(denyRes.status,403);
@@ -200,7 +202,7 @@ test('本地 HTTP 服务安全校验与状态接口联调',async t=>{
 });
 
 test('Start.cmd 保持纯 ASCII + CRLF 且可被 Windows cmd.exe 正常启动',async()=>{
-  const cmdPath=path.join(__dirname,'Start.cmd');
+  const cmdPath=path.join(__dirname,'../Start.cmd');
   const raw=fs.readFileSync(cmdPath);
   for(const b of raw)assert.equal(b===9||b===10||b===13||(b>=32&&b<=126),true,'Start.cmd 不应含非 ASCII 字节，避免 cmd.exe chcp 65001 字节偏移错位');
   assert.equal(raw.includes(Buffer.from('\r\n')),true,'Start.cmd 必须使用 CRLF 换行');
@@ -209,7 +211,7 @@ test('Start.cmd 保持纯 ASCII + CRLF 且可被 Windows cmd.exe 正常启动',a
   const home=fs.mkdtempSync(path.join(os.tmpdir(),'duorun-entry-'));
   const child=spawn(path.join(process.env.SystemRoot||'C:\\Windows','System32','cmd.exe'),['/c',cmdPath],{
     cwd:__dirname,
-    env:{...process.env,USERPROFILE:home,HOME:home,DUORUN_NO_OPEN:'1',DUORUN_OFFLINE:'1'},
+    env:{...process.env,USERPROFILE:home,HOME:home,LOCALAPPDATA:home,APPDATA:home,DUORUN_NO_OPEN:'1',DUORUN_OFFLINE:'1'},
     stdio:['ignore','pipe','pipe']
   });
   try{

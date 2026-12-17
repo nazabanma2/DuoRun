@@ -3,8 +3,8 @@
 // server, network or installed CLI is involved.
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const code=fs.readFileSync(path.join(__dirname,'..','ui.js'),'utf8');
-const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const code=fs.readFileSync(path.join(__dirname,'../app/ui','ui.js'),'utf8');
+const html=fs.readFileSync(path.join(__dirname,'../app/ui','index.html'),'utf8');
 const idle={phase:'就绪',running:false,paused:false,events:[],history:[],changes:{total:0}};
 
 test('本机连接随实际协作方交接，暂停、停止和结束时还原',async()=>{

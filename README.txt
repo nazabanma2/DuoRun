@@ -1,7 +1,7 @@
-﻿DuoRun 1.5.6  |  Windows 双 AI 桌面编程协作台
+﻿DuoRun 1.5.7  |  Windows 双 AI 桌面编程协作台
 
 开发必读  https://github.com/nazabanma2/DuoRun/blob/main/AGENTS.md
-Gemini 交接  https://github.com/nazabanma2/DuoRun/blob/main/GEMINI_HANDOFF.md
+Gemini 交接  https://github.com/nazabanma2/DuoRun/blob/main/docs/GEMINI_HANDOFF.md
 
 任务管理
 • 任务中心随页面滚动，长历史列表可单独滚动。任务运行时，本机连接高亮当前助手，向下表示交给 Codex，向上表示交回 Antigravity。查看历史时仍显示实际运行进度。
@@ -17,14 +17,25 @@ Gemini 交接  https://github.com/nazabanma2/DuoRun/blob/main/GEMINI_HANDOFF.md
 • “以此结果继续”会另建任务。要从保存点续跑请选择原任务中的“继续任务”。
 
 版本信息
-• 当前版本：v1.5.6（更新日志见同目录 CHANGELOG.md）
+• 当前版本：v1.5.7（更新日志见同目录 CHANGELOG.md）
 • 界面外观：基于 BoardUI 组件规范的 iOS 生态风格界面，支持顶部「浅色 / 深色 / 自动」一键切换，内置独立动态点阵背景、全屏柔和鼠标泛光、本机额度展示、4 个任务预设、Ctrl+K / ⌘K 命令面板及安全 Markdown 协作日志。
 • 核心定位：联动本机 Antigravity 桌面端/CLI 与 ChatGPT (Codex) 桌面端/CLI，对同一任务自动完成“规划 → 开发与测试 → 独立审查 → 按需返修”，并一键在两款桌面端中打开成品继续协作。
+
+目录说明
+• app/ui 为界面，app/server 为本机服务和协作逻辑，scripts 为脚本，tests 为离线测试，docs 为交接和 BoardUI 说明。
+• 任务和归档仍在 %USERPROFILE%\.duorun-jobs，成果仍在 %USERPROFILE%\DuoRun-Projects。无需迁移。
+
+Windows 日常启动
+• 首次使用可双击 scripts\CreateShortcut.cmd，在当前用户的桌面创建「DuoRun」。重复运行可更新路径，不覆盖其他来源的同名快捷方式。移动文件夹后请重新创建。删除快捷方式即可取消，不影响历史。
+• 双击桌面图标，服务就绪后自动打开默认浏览器。再次打开会复用同一用户、同一模式的服务。关闭网页不会退出服务。可双击系统托盘图标重新打开，或右键选择「退出 DuoRun」。运行中请先暂停并等到已暂停。
+• 根目录 Start.cmd 是可见排障入口。若它先启动，请保留该窗口，确认没有运行中任务后用 Ctrl+C 退出。若已有托盘实例，它只会请求打开已有页面。两种方式均不注册开机启动或 Windows 服务。
+• 启动失败查看 %LOCALAPPDATA%\DuoRun\startup.log。日志只记录时间和固定提示。若旧版窗口、离线模式或其他程序占用了队列锁，先确认任务安全，再自行退出对应实例后重试。端口随机分配，无需结束其他程序。
+• 需要 Windows PowerShell 5.1、Node.js 18+。若快捷方式没有反应，先用 Start.cmd 查看系统策略或脚本加载提示，再检查默认浏览器。脚本加载前的系统错误可能没有日志。
 
 第一次使用
 1. 将整个文件夹放在独立目录（不要放在待处理的业务项目内部），双击 Start.cmd。
    如果提示缺少 Node.js，请从 https://nodejs.org/en/download 安装 Windows LTS 版（18+）。
-   控制台由 Node.js 在本机启动并自动打开默认浏览器，运行期间请保留命令行窗口。
+   控制台由 Node.js 在本机启动并自动打开默认浏览器，用 Start.cmd 首次启动时请保留命令行窗口。
    如浏览器未自动弹出，请复制启动窗口中含 # 的完整本机地址到浏览器地址栏（切勿外传）。
 2. 点击“模拟演示”可离线体验完整流式进度、文件变更统计与一次自动返修，无需登录，不消耗额度。
 3. 正式协作需要两边的官方 CLI（若已安装 Microsoft Store 版 Codex/ChatGPT 桌面端，DuoRun 也可自动识别其内置 CLI）：
@@ -69,11 +80,11 @@ Gemini 交接  https://github.com/nazabanma2/DuoRun/blob/main/GEMINI_HANDOFF.md
 
 离线验证
 • 在 DuoRun 目录运行原有自检
-   node --test selftest.js
+   node --test tests/selftest.js
 • 运行全套自检、回归、模拟联调和前端逻辑测试
-   node --test selftest.js tests/regression.test.js tests/offline.test.js tests/ui.test.js
+   node --test tests/selftest.js tests/regression.test.js tests/offline.test.js tests/ui.test.js tests/launch.test.js
   自检启动的服务会跳过真实工具探测。联调用临时目录和本地 CLI 替身，执行临时项目里的 Node.js 测试，不使用真实账号或付费模型。需要本机回环连接和临时目录联接权限。
 • 仅体验离线演示时，可在 PowerShell 当前窗口运行
    $env:DUORUN_OFFLINE='1'
-   node server.js
+   node app/server/server.js
   此模式不探测 CLI，不允许正式协作。按 Ctrl+C 停止后，关闭该 PowerShell 窗口即可恢复常规启动。

@@ -3,8 +3,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {createHash}=require('node:crypto'),{spawn}=require('node:child_process');
 const {clean}=require('./redact');
 const {isTestCommand,invalidSummary,testEvidence}=require('./evidence');
-const VERSION='1.5.6';
+const VERSION='1.5.7';
 const win=process.platform==='win32';
+const appRoot=path.resolve(__dirname,'../..');
 const root=path.join(os.homedir(),'DuoRun-Projects');
 const dirSkip=/^(?:\.git|\.svn|\.hg|\.ssh|\.aws|\.azure|\.gnupg|\.kube|\.docker|\.config|\.npmrc|\.pypirc|\.netrc|\.venv|venv|node_modules|\.next|\.nuxt|\.svelte-kit|\.turbo|\.parcel-cache|\.cache|__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.tox|coverage|\.codex|\.gemini|\.antigravity|\.agent|\.agents|\.vscode|\.idea|\.mcp\.json|\.gitconfig|\.git-credentials|\.DS_Store|Thumbs\.db)$/i;
 const envAllow=/^\.env\.(?:example|sample|template|defaults)$/i;
@@ -38,7 +39,7 @@ function validateSource(source){
   if(!source)return '';
   if(!path.isAbsolute(source)||(win&&!/^[a-z]:[\\/]/i.test(source)))throw Error('请填写本机项目文件夹的完整路径');
   const from=safeDirectory(source);
-  const home=tryRealpath(os.homedir())||os.homedir(),appDir=tryRealpath(__dirname)||__dirname;
+  const home=tryRealpath(os.homedir())||os.homedir(),appDir=tryRealpath(appRoot)||appRoot;
   const sysDirs=win?[process.env.SystemRoot,process.env.ProgramFiles,process.env['ProgramFiles(x86)'],process.env.ProgramData].filter(Boolean):[];
   const resultPath=path.relative(root,from).split(path.sep);
   if(from===path.parse(from).root||inside(from,home)||inside(from,appDir)||inside(appDir,from)||
@@ -689,4 +690,4 @@ async function pipeline({task,rounds,dir,signal,log,step,call=invoke,timeoutMs=1
   return '未通过 · 已到返修上限';
 }
 
-module.exports={effortArgs,killTree,resolveStoreCodex,modelArgs,quota,VERSION,root,shouldIgnore,copyProject,copySelectedAsync,listSource,snapshot,copyProjectAsync,snapshotAsync,validateSource,safeDirectory,diffFiles,probe,probeInfo,desktopApps,openDesktop,invoke,pipeline,run,codexResult,agyResult,marker,isTestCommand,clean,tool};
+module.exports={appRoot,effortArgs,killTree,resolveStoreCodex,modelArgs,quota,VERSION,root,shouldIgnore,copyProject,copySelectedAsync,listSource,snapshot,copyProjectAsync,snapshotAsync,validateSource,safeDirectory,diffFiles,probe,probeInfo,desktopApps,openDesktop,invoke,pipeline,run,codexResult,agyResult,marker,isTestCommand,clean,tool};

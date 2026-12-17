@@ -3,8 +3,8 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const {clean,isTestCommand,marker,pipeline,codexResult,agyResult,copyProject,copySelectedAsync,listSource,snapshot,shouldIgnore,run,tool}=require('../core');
-const {parseAgyUsage,readCodexQuota}=require('../quota');
+const {clean,isTestCommand,marker,pipeline,codexResult,agyResult,copyProject,copySelectedAsync,listSource,snapshot,shouldIgnore,run,tool}=require('../app/server/core');
+const {parseAgyUsage,readCodexQuota}=require('../app/server/quota');
 
 const lines=(...items)=>items.map(x=>JSON.stringify(x)).join('\n');
 const msg=text=>({type:'item.completed',item:{type:'agent_message',text}});

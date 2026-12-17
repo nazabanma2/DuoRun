@@ -119,6 +119,8 @@ test('真实本地子进程、stdin、事件流、一次返修、历史接力、
   assert.equal(fs.existsSync(path.join(s.projectDir,'.env')),false);
   assert.deepEqual(s.changes.modified,['sum.js']);
   assert.deepEqual(s.changes.added,['math.test.js','verified.txt']);
+  assert.equal(path.dirname(s.dir),path.join(home,'DuoRun-Projects'));
+  assert.equal(s.projectDir,path.join(s.dir,'project'));
   assert.equal(s.history[0].projectDir,s.projectDir);
   assert.ok(seen.some(x=>x.includes('list_dir')));
   assert.ok(s.events.some(e=>e.usageText.includes('12')));
@@ -329,7 +331,7 @@ test('目录鉴权、固定参数、初始化分页、独立缓存与失败脱�
   assert.equal(trace().length,6);
 });
 test('目录进程超时、异常退出、截断、重复游标和输出上限',async()=>{
-  const {query}=require('../catalog');
+  const {query}=require('../app/server/catalog');
   const fake=(script,ms=3000)=>query('codex',[process.execPath,'-e',script,'--'],ms);
   await assert.rejects(fake('setInterval(()=>{},1000)',250),/超时/);
   await assert.rejects(fake('process.exit(2)'),/无法读取/);
@@ -369,7 +371,7 @@ test('目录确认思考程度，执行使用精确变体与单次配置，重�
   }
 });
 test('单独后缀或同族名称不一致不合并，真实基础型号保留默认',()=>{
-  const {families}=require('../catalog');
+  const {families}=require('../app/server/catalog');
   const rows=families([{id:'a-low',name:'A (Low)'},{id:'a-high',name:'B (High)'},
     {id:'b-high',name:'B (High)'},{id:'c',name:'C'},{id:'c-low',name:'C (Low)'}]);
   assert.deepEqual(rows.map(x=>x.family?.level),[undefined,undefined,undefined,'','low']);

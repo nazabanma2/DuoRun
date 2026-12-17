@@ -308,7 +308,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='GET'&&req.url==='/favicon.ico'){res.writeHead(204);return res.end()}
     if(req.method==='GET'&&['/','/ui.js'].includes(req.url)){
       res.setHeader('Content-Type',req.url==='/'?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
-      return res.end(fs.readFileSync(path.join(__dirname,req.url==='/'?'index.html':'ui.js')));
+      return res.end(fs.readFileSync(path.join(__dirname,'../ui',req.url==='/'?'index.html':'ui.js')));
     }
     if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-duorun']!==token)
       return reply(403,{error:'访问令牌缺失或失效，请复制启动窗口中的完整链接（含 #）重新打开本页。'});
@@ -488,27 +488,56 @@ const server=http.createServer(async(req,res)=>{
   }catch(e){reply(400,{error:e instanceof SyntaxError?'无效的 JSON 请求':clean(e.message)})}
 });
 
-function startServer(){
-  pool=require('./jobs')(launch,offline);
-  server.listen(0,'127.0.0.1',()=>{
-  host='127.0.0.1:'+server.address().port;
-  const url='http://'+host+'/#'+token;
-  console.log(`DuoRun v${VERSION} · 保持此窗口打开。若浏览器未自动打开，请复制下面的完整地址。\n${url}`);
-  if(!process.env.DUORUN_NO_OPEN)openWindows('System32\\rundll32.exe',['url.dll,FileProtocolHandler',url]);
-  detect().catch(e=>console.error('CLI 检测失败：'+clean(e.message)));
-});
-
+const desktop=win&&process.argv.includes('--desktop');
+let guard,closing=false;
+function showPage(){
+  if(!win||process.env.DUORUN_NO_OPEN)return Promise.resolve();
+  return new Promise((resolve,reject)=>{
+    const p=spawn(path.join(process.env.SystemRoot,'System32','rundll32.exe'),
+      ['url.dll,FileProtocolHandler','http://'+host+'/#'+token],
+      {windowsHide:true,detached:true,stdio:'ignore'});
+    p.once('error',reject);
+    p.once('spawn',()=>{p.unref();resolve()});
+  });
 }
-const guard=require('node:net').createServer(socket=>socket.destroy());
-if(win){
-  const suffix=require('node:crypto').createHash('sha256').update(root.toLowerCase()).digest('hex');
-  guard.on('error',()=>{console.error('无法独占任务队列，请检查是否已打开 DuoRun。');process.exitCode=1});
-  guard.listen('\\\\.\\pipe\\DuoRun-'+suffix,startServer);
-}else startServer();
+function fail(code){
+  console.error(code===2?'未能确认现有 DuoRun，请检查旧版窗口或离线模式。':
+    code===3?'无法打开浏览器，请检查系统默认浏览器。':'本机服务启动失败，请检查文件和回环网络权限。');
+  process.exitCode=code;
+  shutdown();
+}
+async function startServer(){
+  try{
+    for(const file of ['index.html','ui.js'])fs.accessSync(path.join(__dirname,'../ui',file),fs.constants.R_OK);
+    pool=require('./jobs')(launch,offline);
+    await new Promise((resolve,reject)=>{
+      server.once('error',reject);
+      server.listen(0,'127.0.0.1',resolve);
+    });
+    host='127.0.0.1:'+server.address().port;
+    if(!desktop)console.log(`DuoRun v${VERSION} · 保持此窗口打开。若浏览器未自动打开，请复制下面的完整地址。\nhttp://${host}/#${token}`);
+    if(desktop){
+      // Private stdin is inherited only from the tray launcher, never the public pipe.
+      const commands=require('node:readline').createInterface({input:process.stdin});
+      commands.on('line',command=>{
+        if(command==='open')showPage().catch(()=>console.error('打开浏览器失败'));
+        if(command==='exit'&&!pool.active)shutdown();
+      });
+      commands.on('close',()=>{if(!pool.active&&!closing)shutdown()});
+    }
+    detect().catch(e=>console.error('CLI 检测失败：'+clean(e.message)));
+  }catch{fail(1);return}
+  try{await showPage();return true}catch{fail(3)}
+}
+if(win)guard=require('./instance').acquire(offline?'offline':'normal',startServer,showPage,fail);
+else startServer();
+
 function shutdown(){
-  guard.close();
+  if(closing)return;
+  closing=true;
+  guard?.close();
   controller?.abort();
   try{server.close()}catch{}
-  setTimeout(()=>process.exit(0),1200).unref();
+  setTimeout(()=>process.exit(process.exitCode||0),1200).unref();
 }
 for(const sig of ['SIGINT','SIGTERM','SIGBREAK','SIGHUP'])process.on(sig,shutdown);

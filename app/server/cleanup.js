@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');
-const {root,safeDirectory}=require('./core');
+const {appRoot,root,safeDirectory}=require('./core');
 const {createHash}=require('node:crypto');
 const metadata='任务元数据.json';
 const hash=data=>createHash('sha256').update(data).digest('hex');
@@ -26,7 +26,7 @@ function stamp(p){
 function create(j){
   const dir=destination(j.id);
   safeDirectory(root);
-  if(overlaps(dir,__dirname)||overlaps(dir,j.input.source))throw Error('目录重叠');
+  if(overlaps(dir,appRoot)||overlaps(dir,j.input.source))throw Error('目录重叠');
   fs.mkdirSync(dir); // Exclusive creation. Never claim a pre-existing directory.
   j.owner={root:stamp(root),dir:stamp(dir),mark:require('node:crypto').randomBytes(16).toString('hex')};
   return dir;
@@ -34,7 +34,7 @@ function create(j){
 function bound(j){
   const dir=destination(j.id);
   if(!j.owner||j.view.dir!==dir||j.view.projectDir!==path.join(dir,'project')||
-     overlaps(dir,__dirname)||overlaps(dir,j.input.source)||stamp(safeDirectory(root))!==j.owner.root||
+     overlaps(dir,appRoot)||overlaps(dir,j.input.source)||stamp(safeDirectory(root))!==j.owner.root||
      stamp(safeDirectory(dir))!==j.owner.dir)throw Error('归属不明确');
   return dir;
 }
@@ -43,7 +43,7 @@ function checkAttributes(dir,tree){
   if(process.platform!=='win32')return;
   const code="$ErrorActionPreference='Stop';function Check-Entry([string]$p,[bool]$walk){$a=[IO.File]::GetAttributes($p);if($a -band [IO.FileAttributes]::ReparsePoint){exit 2};if($walk -and ($a -band [IO.FileAttributes]::Directory)){foreach($c in [IO.Directory]::EnumerateFileSystemEntries($p)){Check-Entry $c $true}}};Check-Entry ([IO.Path]::GetDirectoryName($env:DUORUN_CHECK)) $false;Check-Entry $env:DUORUN_CHECK ($env:DUORUN_TREE -eq '1');exit 0";
   const ps=path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
-  const r=spawnSync(ps,['-NoProfile','-NonInteractive','-Command',code],{cwd:__dirname,
+  const r=spawnSync(ps,['-NoProfile','-NonInteractive','-Command',code],{cwd:appRoot,
     env:{...process.env,DUORUN_CHECK:dir,DUORUN_TREE:tree?'1':'0'},windowsHide:true,timeout:12000,stdio:'ignore',shell:false});
   if(r.status!==0)throw Error('无法排除 Windows 重解析点，已拒绝清理');
 }

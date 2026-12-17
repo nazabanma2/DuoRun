@@ -32,7 +32,7 @@ if(role==='host'){
       throw Object.assign(Error('fixture lock'),{code:'EBUSY'});
     return unlink(file);
   };
-  require('../server');
+  require('../app/server/server');
 }else{
   assert.ok(['agy','codex'].includes(role));
   const args=process.argv.slice(3);
