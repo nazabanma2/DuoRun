@@ -122,7 +122,17 @@ function renderHistory(items,running,desktop){
   }
 }
 
-let selected='',editing='',lastList='',pending=false;
+let selected='',editing='',lastList='',pending=false,titleExpanded=false,lastTitleId='';
+function syncTitleToggle(text){
+  const el=$('title'),btn=$('title-toggle');
+  if(!el||!btn)return;
+  const long=text.length>80||text.includes('\n');
+  btn.hidden=!long;
+  const expanded=long&&titleExpanded;
+  el.className=expanded?'expanded':'';
+  btn.textContent=expanded?'收起':'展开全文';
+  btn.setAttribute?.('aria-expanded',String(expanded));
+}
 function compose(){
   selected='';editing='';version++;
   $('compose').hidden=false;$('detail').hidden=true;
@@ -356,7 +366,10 @@ function render(s){
         if(moreId===j.id)row.querySelector('.job-more').focus({preventScroll:true});
       }
     }
-    $('title').textContent=s.title||'';
+    const text=s.title||'';
+    if(s.id!==lastTitleId){lastTitleId=s.id||'';titleExpanded=false}
+    $('title').textContent=text;
+    syncTitleToggle(text);
     const summary=k=>(s.models?.[k]||'当前配置')+(s.models?.[k+'Effort']?' / '+s.models[k+'Effort']:'');
     $('model-info').textContent='Gemini · '+summary('agy')+'　Codex · '+summary('codex')+'　已完成至 '+(s.lastCompleted||'尚未完成首阶段');
     $('resume-options').hidden=!s.paused||s.running;
@@ -528,6 +541,7 @@ $('resume').onclick=()=>api('resume');
 $('task').oninput=updateCharCount;
 $('source').oninput=()=>{$('confirm').checked=false};
 $('source').onchange=()=>{$('source').value=cleanPath($('source').value)};
+if($('title-toggle'))$('title-toggle').onclick=()=>{titleExpanded=!titleExpanded;syncTitleToggle($('title').textContent||'')};
 $('rounds').onchange=()=>$('budget').textContent='最多 '+(3+2*Number($('rounds').value))+' 次 CLI';
 $('example').onclick=()=>{
   $('task').value='创建一个离线中文温度换算网页，支持摄氏度和华氏度互转。使用原生 HTML、CSS 和 JavaScript，不安装依赖。用 Node.js 内置测试验证 0、100、-40 摄氏度及非法输入。';

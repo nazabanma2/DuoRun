@@ -285,3 +285,26 @@ test('项目路径输入框支持粘贴带引号地址并在浏览时作为初�
   assert.deepEqual(requests.at(-1),{url:'/pick',body:{initial:'D:\\Projects\\Quoted'}});
   assert.equal(el.source.value,'D:\\Projects\\Picked');
 });
+
+test('任务详情头默认收起长任务目标，支持展开收起并随切换重置',async()=>{
+  const {el,context}=await client();
+  context.render({...idle,jobs:[],id:'short',title:'短任务目标'});
+  assert.equal(el['title-toggle'].hidden,true);
+  assert.equal(el.title.className,'');
+  const longText='在很长的项目路径上推进一轮实验\n1. 先只读查看题目规则、数据说明、实验记录与现有代码，确认评分指标与基线。\n2. 仅保留有验证提升的改动。';
+  context.render({...idle,jobs:[],id:'long',title:longText});
+  assert.equal(el['title-toggle'].hidden,false);
+  assert.equal(el['title-toggle'].textContent,'展开全文');
+  assert.equal(el.title.className,'');
+  el['title-toggle'].onclick();
+  assert.equal(el.title.className,'expanded');
+  assert.equal(el['title-toggle'].textContent,'收起');
+  el['title-toggle'].onclick();
+  assert.equal(el.title.className,'');
+  assert.equal(el['title-toggle'].textContent,'展开全文');
+  el['title-toggle'].onclick();
+  assert.equal(el.title.className,'expanded');
+  context.render({...idle,jobs:[],id:'other',title:longText});
+  assert.equal(el.title.className,'');
+  assert.equal(el['title-toggle'].textContent,'展开全文');
+});
