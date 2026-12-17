@@ -124,6 +124,8 @@ function compose(){
   selected='';editing='';version++;
   $('compose').hidden=false;$('detail').hidden=true;
   $('confirm').checked=false;
+  const wf=$('workflow');
+  if(wf?.dataset){wf.dataset.step='';wf.dataset.state='idle'}
   poll();
 }
 const catalogs={agy:{},codex:{}};
@@ -378,11 +380,31 @@ function render(s){
   $('open-agy').disabled=!s.projectDir||!s.desktop?.agy;
   $('open-codex').disabled=!s.projectDir||!s.desktop?.codex;
   $('pause').textContent=s.paused?'继续':'阶段后暂停';
-  const active=selected===s.id&&selected&&s.running&&!s.paused?
+  const viewing=!s.jobs||selected===s.id;
+  const active=viewing&&s.running&&!s.paused?
     (/· 规划$/.test(s.phase)?'plan':/^Codex ·/.test(s.phase)?'work':/^Antigravity ·/.test(s.phase)?'review':''):'';
+  const finished=viewing&&['审查通过','演示结束'].includes(s.phase);
+  const doneSet=new Set(
+    finished?['plan','work','review']:
+    active==='review'?['plan','work']:
+    active==='work'?['plan']:
+    viewing&&s.paused?(/独立审查|审查/.test(s.lastCompleted||'')?['plan','work','review']:/开发|测试/.test(s.lastCompleted||'')?['plan','work']:/规划/.test(s.lastCompleted||'')?['plan']:[]):[]
+  );
+  const pausedStep=viewing&&s.paused&&!finished?
+    (!doneSet.has('plan')?'plan':!doneSet.has('work')?'work':'review'):'';
+  const wf=$('workflow');
+  if(wf){
+    wf.dataset=wf.dataset||{};
+    wf.dataset.step=active||pausedStep||'';
+    wf.dataset.state=active?'running':pausedStep?'paused':finished?'done':'idle';
+  }
   for(const step of ['plan','work','review']){
     const item=$('flow-'+step);
-    item.className='flow-step'+(step===active?' active':'');
+    const cls=['flow-step'];
+    if(step===active)cls.push('active');
+    else if(doneSet.has(step))cls.push('done');
+    else if(step===pausedStep)cls.push('paused');
+    item.className=cls.join(' ');
     item.setAttribute?.('aria-current',step===active?'step':'false');
   }
   $('stage').textContent=(s.demo?'模拟 · ':'')+s.phase+(s.paused&&s.phase!=='已暂停'?'（即将暂停）':'');

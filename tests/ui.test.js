@@ -231,3 +231,32 @@ test('iOS 外观切换与 BoardUI 组件标记在无浏览器 API 时安全工�
   assert.equal(el['agy-dot'].className,'status-dot ok');
   assert.equal(el['codex-dot'].className,'status-dot warn');
 });
+
+test('顶部协作流程条准确联动规划、开发、审查、完成与暂停动效状态',async()=>{
+  const {el,context}=await client();
+  context.render({...idle,running:true,phase:'Antigravity · 规划'});
+  assert.equal(el.workflow.dataset.step,'plan');
+  assert.equal(el.workflow.dataset.state,'running');
+  assert.equal(el['flow-plan'].className,'flow-step active');
+  assert.equal(el['flow-work'].className,'flow-step');
+  context.render({...idle,running:true,phase:'Codex · 开发'});
+  assert.equal(el.workflow.dataset.step,'work');
+  assert.equal(el['flow-plan'].className,'flow-step done');
+  assert.equal(el['flow-work'].className,'flow-step active');
+  context.render({...idle,running:true,phase:'Antigravity · 审查'});
+  assert.equal(el.workflow.dataset.step,'review');
+  assert.equal(el['flow-plan'].className,'flow-step done');
+  assert.equal(el['flow-work'].className,'flow-step done');
+  assert.equal(el['flow-review'].className,'flow-step active');
+  context.render({...idle,running:false,phase:'审查通过'});
+  assert.equal(el.workflow.dataset.state,'done');
+  assert.equal(el['flow-review'].className,'flow-step done');
+  context.render({...idle,running:false,paused:true,phase:'已暂停',lastCompleted:'规划'});
+  assert.equal(el.workflow.dataset.step,'work');
+  assert.equal(el.workflow.dataset.state,'paused');
+  assert.equal(el['flow-plan'].className,'flow-step done');
+  assert.equal(el['flow-work'].className,'flow-step paused');
+  context.compose();
+  assert.equal(el.workflow.dataset.step,'');
+  assert.equal(el.workflow.dataset.state,'idle');
+});

@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.3.0 · 双 AI 协作台</title>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.3.1 · 双 AI 协作台</title>
 <style>
 /* Native iOS-inspired ports from BoardUI 8190cb4 — see BOARDUI.md and BOARDUI-LICENSE.txt. */
 :root{
@@ -324,27 +324,86 @@ button:disabled{cursor:not-allowed;opacity:.45;box-shadow:none}
 .status-dot.warn{background:var(--warn-soft)}
 .status-dot.warn i{background:var(--warn)}
 
-/* Workspace & Workflow Segmented Stepper */
+/* Workspace & Workflow Segmented Stepper with iOS Spring Motion */
 .workflow{
-  list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:4px;padding:4px;margin:0 0 16px;
-  background:var(--bg-workflow);border:1px solid var(--line);border-radius:16px;
+  position:relative;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:6px;padding:5px;margin:0 0 16px;
+  background:var(--bg-workflow);border:1px solid var(--line);border-radius:18px;
+  overflow:hidden;
+}
+.workflow::before{
+  content:"";position:absolute;top:5px;bottom:5px;left:5px;
+  width:calc((100% - 22px) / 3);border-radius:13px;
+  background:var(--bg-workflow-active);
+  box-shadow:0 2px 8px rgba(0,0,0,.09),0 0 0 1px var(--line);
+  opacity:0;transform:translateX(0) scale(.96);pointer-events:none;
+  transition:transform .42s cubic-bezier(.22,1.16,.36,1),opacity .22s ease,box-shadow .25s ease;
+}
+.workflow[data-step="plan"]::before{opacity:1;transform:translateX(0) scale(1)}
+.workflow[data-step="work"]::before{opacity:1;transform:translateX(calc(100% + 6px)) scale(1)}
+.workflow[data-step="review"]::before{opacity:1;transform:translateX(calc(200% + 12px)) scale(1)}
+.workflow[data-state="running"]::before{
+  box-shadow:0 3px 14px var(--accent-soft),0 0 0 1px var(--accent-ring);
+}
+.workflow[data-state="paused"]::before{
+  box-shadow:0 2px 10px var(--warn-soft),0 0 0 1px var(--warn);
 }
 .flow-step{
-  display:flex;align-items:center;justify-content:center;gap:11px;
-  padding:11px 10px;border-radius:12px;font-size:14.5px;font-weight:600;
-  color:var(--text-secondary);transition:background-color .2s ease,color .2s ease,box-shadow .2s ease;
+  position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:11px;
+  padding:11px 10px;border-radius:13px;font-size:14.5px;font-weight:600;
+  color:var(--text-secondary);
+  transition:color .24s ease,transform .2s cubic-bezier(.22,1,.36,1),background-color .2s ease;
 }
-.flow-step small{display:block;font-size:11.5px;font-weight:400;color:var(--text-muted)}
+.flow-step+.flow-step::before{
+  content:"";position:absolute;left:-7px;top:50%;width:7px;height:7px;
+  border-top:1.5px solid var(--line-strong);border-right:1.5px solid var(--line-strong);
+  transform:translateY(-50%) rotate(45deg);pointer-events:none;
+  transition:border-color .25s ease,transform .25s ease;
+}
+.flow-step.done+.flow-step::before{border-color:var(--mint);transform:translateY(-50%) translateX(1px) rotate(45deg)}
+.flow-step:hover{color:var(--text-primary)}
+.flow-step:hover i{transform:scale(1.06)}
+.flow-step small{display:block;font-size:11.5px;font-weight:400;color:var(--text-muted);transition:color .2s ease}
 .flow-step i{
-  font:600 13px/28px var(--font-mono);min-width:28px;height:28px;text-align:center;
-  border-radius:8px;background:var(--bg-surface);color:var(--text-secondary);border:1px solid var(--line);
+  position:relative;font:600 13px/28px var(--font-mono);font-style:normal;min-width:28px;height:28px;text-align:center;
+  border-radius:9px;background:var(--bg-surface);color:var(--text-secondary);border:1px solid var(--line);
+  transition:background-color .28s ease,color .28s ease,border-color .28s ease,transform .28s cubic-bezier(.22,1.2,.36,1),box-shadow .28s ease;
 }
-.flow-step.active{
-  background:var(--bg-workflow-active);color:var(--text-primary);
-  box-shadow:0 1px 4px rgba(0,0,0,.08),0 0 0 1px var(--line);
+.flow-step.done i{
+  background:var(--mint-soft);color:transparent;border-color:transparent;
 }
-.flow-step.active i{background:var(--accent);color:#FFFFFF;border-color:transparent}
+.flow-step.done i::after{
+  content:"✓";position:absolute;inset:0;display:grid;place-items:center;
+  color:var(--c-add);font:700 14px/1 var(--font-sans);
+  animation:checkPop .32s cubic-bezier(.22,1.25,.36,1);
+}
+.flow-step.done{color:var(--text-primary)}
+.flow-step.active{color:var(--text-primary)}
+.flow-step.active i{
+  background:linear-gradient(180deg,var(--accent-hover),var(--accent));
+  color:#FFFFFF;border-color:transparent;transform:scale(1.06);
+  box-shadow:0 2px 8px var(--accent-ring);
+}
+.flow-step.active i::after{
+  content:"";position:absolute;inset:-4px;border-radius:12px;
+  border:2px solid var(--accent);opacity:0;
+  animation:flowHalo 1.8s cubic-bezier(.22,1,.36,1) infinite;
+}
+.flow-step.active>div{
+  background-image:linear-gradient(100deg,var(--text-primary) 20%,var(--accent) 50%,var(--text-primary) 80%);
+  background-size:240% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;
+  animation:shimmer 2.8s linear infinite;
+}
+.flow-step.active::after{
+  content:"";position:absolute;left:18%;right:18%;bottom:2px;height:2.5px;border-radius:999px;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent);
+  background-size:200% 100%;animation:flowSweep 1.6s ease-in-out infinite;
+}
+.flow-step.paused i{background:var(--warn-soft);color:var(--text-notice);border-color:var(--warn)}
+.flow-step.paused{color:var(--text-primary)}
+@keyframes flowHalo{0%{transform:scale(.92);opacity:.65}75%,100%{transform:scale(1.28);opacity:0}}
+@keyframes flowSweep{0%{background-position:150% 0}100%{background-position:-150% 0}}
+@keyframes checkPop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
 
 /* Banners */
 #purge-status:not(:empty),#error:not(:empty),#notice:not(:empty){
@@ -553,7 +612,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-primary);font:1
 }
 @media(max-width:560px){
   .badge{display:none}
+  .workflow::before{width:calc((100% - 18px) / 3)}
+  .workflow[data-step="work"]::before{transform:translateX(calc(100% + 4px)) scale(1)}
+  .workflow[data-step="review"]::before{transform:translateX(calc(200% + 8px)) scale(1)}
   .flow-step{flex-direction:column;text-align:center;gap:4px;padding:8px 4px;font-size:12.5px}
+  .flow-step+.flow-step::before{display:none}
   .flow-step small{font-size:10.5px}
   .pane-heading h2{font-size:19px}
   .grid-opts{grid-template-columns:minmax(0,1fr)}
@@ -563,15 +626,16 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-primary);font:1
   .actions button{flex:1 1 110px}
 }
 @media(prefers-reduced-motion:reduce){
-  .pulse,.agent-progress-loading-text,.job-actions:not([hidden]){animation:none}
-  button,#stage-fill,.board-switch,.board-switch::after,.workspace select,.segmented button{transition:none}
+  .pulse,.agent-progress-loading-text,.job-actions:not([hidden]),.flow-step.active i::after,.flow-step.active>div,.flow-step.active::after,.flow-step.done i::after{animation:none}
+  .flow-step.active>div{color:var(--text-primary);background:none}
+  button,#stage-fill,.board-switch,.board-switch::after,.workspace select,.segmented button,.workflow::before,.flow-step,.flow-step i{transition:none}
 }
 </style></head>
 <body>
 <header class="topbar"><div class="topbar-inner">
   <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6H7v24h7L26 18 14 6Z" stroke="#58e6ca"/><path d="M23 6l10 12-10 12" stroke="#89aefc"/></svg>DuoRun<span>双 AI 桌面编程协作台</span></div>
   <div class="top-right">
-    <span class="badge" id="ver">本机控制台 · v1.3.0</span>
+    <span class="badge" id="ver">本机控制台 · v1.3.1</span>
     <div id="theme-switch" class="segmented" role="radiogroup" aria-label="外观模式">
       <button type="button" role="radio" data-theme="light" aria-checked="true" data-selected="true">浅色</button>
       <button type="button" role="radio" data-theme="dark" aria-checked="false" data-selected="false">深色</button>
@@ -599,7 +663,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-primary);font:1
   </aside>
 
   <div class="workspace">
-    <ol class="workflow" aria-label="协作流程">
+    <ol class="workflow" id="workflow" aria-label="协作流程">
       <li class="flow-step" id="flow-plan"><i>01</i><div>方案规划<small>Antigravity</small></div></li>
       <li class="flow-step" id="flow-work"><i>02</i><div>开发与测试<small>Codex</small></div></li>
       <li class="flow-step" id="flow-review"><i>03</i><div>独立审查<small>Antigravity</small></div></li>
