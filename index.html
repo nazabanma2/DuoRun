@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.5.4 · 双 AI 协作台</title>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.5.5 · 双 AI 协作台</title>
 <style>
 /* Native iOS-inspired ports from BoardUI 8190cb4 — see BOARDUI.md and BOARDUI-LICENSE.txt. */
 :root{
@@ -9,7 +9,7 @@
   --bg-tertiary:#E9E9EE;
   --bg-glass:rgba(255,255,255,.78);
   --bg-card-glass:rgba(255,255,255,.84);
-  --spot-color:rgba(0,122,255,.085);
+  --spot-color:rgba(0,122,255,.14);
   --bg-popover:rgba(255,255,255,.92);
   --bg-input:#F5F5F7;
   --bg-code:#F2F4F8;
@@ -62,7 +62,7 @@ html.dark{
   --bg-tertiary:#3A3A3C;
   --bg-glass:rgba(28,28,30,.78);
   --bg-card-glass:rgba(28,28,30,.82);
-  --spot-color:rgba(10,132,255,.13);
+  --spot-color:rgba(10,132,255,.14);
   --bg-popover:rgba(44,44,46,.92);
   --bg-input:#242426;
   --bg-code:#141416;
@@ -776,7 +776,7 @@ aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-p
 .cursor-glow{
   position:fixed;inset:0;z-index:9999;pointer-events:none;opacity:0;
   --cursor-x:-999px;--cursor-y:-999px;
-  background:radial-gradient(380px circle at var(--cursor-x) var(--cursor-y),var(--spot-color),transparent 72%);
+  background:radial-gradient(240px circle at var(--cursor-x) var(--cursor-y),var(--spot-color),transparent 70%);
   transition:opacity .24s cubic-bezier(.2,.8,.2,1);
 }
 .cursor-glow.active{opacity:1}
@@ -810,7 +810,7 @@ aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-p
 <header class="topbar"><div class="topbar-inner">
   <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6H7v24h7L26 18 14 6Z" stroke="#58e6ca"/><path d="M23 6l10 12-10 12" stroke="#89aefc"/></svg>DuoRun<span>双 AI 桌面编程协作台</span></div>
   <div class="top-right">
-    <span class="badge" id="ver">本机控制台 · v1.5.4</span>
+    <span class="badge" id="ver">本机控制台 · v1.5.5</span>
     <button type="button" id="cmd-open" class="kbd-btn" title="快捷命令面板 (Ctrl+K)">⌘K</button>
     <div id="theme-switch" class="segmented" role="radiogroup" aria-label="外观模式">
       <button type="button" role="radio" data-theme="light" aria-checked="true" data-selected="true">浅色</button>
