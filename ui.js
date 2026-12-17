@@ -126,6 +126,15 @@ function compose(){
   $('confirm').checked=false;
   const wf=$('workflow');
   if(wf?.dataset){wf.dataset.step='';wf.dataset.state='idle'}
+  for(const step of ['plan','work','review']){
+    const item=$('flow-'+step),tag=$('flow-'+step+'-tag');
+    if(item){item.className='flow-step';item.setAttribute?.('aria-current','false')}
+    if(tag)tag.textContent='待开始';
+  }
+  for(const id of ['flow-link-1','flow-link-2']){
+    const link=$(id);
+    if(link)link.className='flow-link';
+  }
   poll();
 }
 const catalogs={agy:{},codex:{}};
@@ -398,14 +407,19 @@ function render(s){
     wf.dataset.state=active?'running':pausedStep?'paused':finished?'done':'idle';
   }
   for(const step of ['plan','work','review']){
-    const item=$('flow-'+step);
+    const item=$('flow-'+step),tag=$('flow-'+step+'-tag');
     const cls=['flow-step'];
-    if(step===active)cls.push('active');
-    else if(doneSet.has(step))cls.push('done');
-    else if(step===pausedStep)cls.push('paused');
+    let label='待开始';
+    if(step===active){cls.push('active');label='进行中'}
+    else if(doneSet.has(step)){cls.push('done');label='已完成'}
+    else if(step===pausedStep){cls.push('paused');label='已暂停'}
     item.className=cls.join(' ');
     item.setAttribute?.('aria-current',step===active?'step':'false');
+    if(tag)tag.textContent=label;
   }
+  const l1=$('flow-link-1'),l2=$('flow-link-2');
+  if(l1)l1.className='flow-link'+(doneSet.has('plan')?' done':active==='plan'?' active':'');
+  if(l2)l2.className='flow-link'+(doneSet.has('work')?' done':active==='work'?' active':'');
   $('stage').textContent=(s.demo?'模拟 · ':'')+s.phase+(s.paused&&s.phase!=='已暂停'?'（即将暂停）':'');
   $('count').textContent=s.limit?s.calls+' / '+s.limit+' 次':'';
   $('progress').value=['审查通过','演示结束'].includes(s.phase)?1:Math.min(1,s.calls/(s.limit||1));
