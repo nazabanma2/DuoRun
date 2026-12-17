@@ -349,4 +349,6 @@ test('Markdown 渲染、命令失败计数折叠、返修回传旁白、预设�
   assert.equal(el['cmd-palette'].hidden,false);
   context.drawPalette('额度');
   assert.equal(el['cmd-list'].children.length,1);
+  assert.ok(html.includes('id="bg-wave"')&&html.includes('bg-aurora')&&html.includes('rbSheen'));
+  assert.doesNotThrow(()=>context.initAmbientMotion());
 });

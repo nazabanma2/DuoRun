@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.5.0 · 双 AI 协作台</title>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.5.1 · 双 AI 协作台</title>
 <style>
 /* Native iOS-inspired ports from BoardUI 8190cb4 — see BOARDUI.md and BOARDUI-LICENSE.txt. */
 :root{
@@ -8,6 +8,8 @@
   --bg-secondary:#F5F5F7;
   --bg-tertiary:#E9E9EE;
   --bg-glass:rgba(255,255,255,.78);
+  --bg-card-glass:rgba(255,255,255,.84);
+  --spot-color:rgba(0,122,255,.075);
   --bg-popover:rgba(255,255,255,.92);
   --bg-input:#F5F5F7;
   --bg-code:#F2F4F8;
@@ -59,6 +61,8 @@ html.dark{
   --bg-secondary:#2C2C2E;
   --bg-tertiary:#3A3A3C;
   --bg-glass:rgba(28,28,30,.78);
+  --bg-card-glass:rgba(28,28,30,.82);
+  --spot-color:rgba(10,132,255,.12);
   --bg-popover:rgba(44,44,46,.92);
   --bg-input:#242426;
   --bg-code:#141416;
@@ -751,17 +755,62 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-primary);font:1
   .task-fields #source{flex:1}
   .actions button{flex:1 1 110px}
 }
+/* Ambient Dot-Wave Backdrop, Aurora, Spotlight & Sheen Motion (inspired by Triad Studio) */
+.bg-wave{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.24}
+html.dark .bg-wave{filter:invert(1);opacity:.20}
+.bg-aurora{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(62% 38% at 16% -4%,var(--accent-soft),transparent 70%),
+    radial-gradient(50% 34% at 86% 2%,var(--indigo-soft),transparent 72%),
+    radial-gradient(45% 30% at 52% 102%,var(--mint-soft),transparent 70%);
+  animation:auroraDrift 16s ease-in-out infinite alternate;
+}
+.topbar,main{position:relative;z-index:1}
+aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-panel,.result-actions,.log-panel,#help,#changes{
+  background:var(--bg-card-glass);
+  backdrop-filter:saturate(160%) blur(14px);
+  -webkit-backdrop-filter:saturate(160%) blur(14px);
+}
+.task-fields,.settings-block,.launch-block,.detail-head,.stage-panel,.result-actions,.log-panel,.flow-step,.preset-btn{
+  position:relative;overflow:hidden;--spot-x:50%;--spot-y:50%;
+}
+:is(.task-fields,.settings-block,.launch-block,.detail-head,.stage-panel,.result-actions,.log-panel,.flow-step,.preset-btn)::after{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
+  background:radial-gradient(260px circle at var(--spot-x) var(--spot-y),var(--spot-color),transparent 72%);
+  transition:opacity .22s cubic-bezier(.2,.8,.2,1);
+}
+:is(.task-fields,.settings-block,.launch-block,.detail-head,.stage-panel,.result-actions,.log-panel,.flow-step,.preset-btn):hover::after{opacity:1}
+.badge,.board-chip.mode,#new-job,#start{position:relative;overflow:hidden}
+:is(.badge,.board-chip.mode,#new-job,#start)::before{
+  content:"";position:absolute;inset:0;transform:translateX(-125%);pointer-events:none;
+  background:linear-gradient(110deg,transparent 24%,rgba(255,255,255,.36) 50%,transparent 76%);
+  animation:rbSheen 3.2s ease-in-out infinite;
+}
+.board-chip.mode::before{animation-delay:1.1s}
+#start::before{animation-delay:.6s}
+aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-panel,.log-panel{
+  animation:studioRise .28s cubic-bezier(.22,1,.36,1) backwards;
+}
+.settings-block{animation-delay:40ms}
+.launch-block,.stage-panel{animation-delay:75ms}
+.event{animation:studioRise .24s cubic-bezier(.22,1,.36,1) backwards}
+@keyframes auroraDrift{0%{opacity:.78;transform:translate3d(0,0,0) scale(1)}100%{opacity:1;transform:translate3d(0,-10px,0) scale(1.03)}}
+@keyframes rbSheen{0%{transform:translateX(-125%)}45%,100%{transform:translateX(145%)}}
+@keyframes studioRise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){
-  .pulse,.agent-progress-loading-text,.job-actions:not([hidden]),.flow-step.active .flow-badge::before,.flow-step.active .flow-badge::after,.flow-step.active .flow-copy b,.flow-step.active .flow-tag::before,.flow-step.done .flow-badge::after,.flow-spark{animation:none}
+  .bg-aurora,.event,aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-panel,.log-panel,:is(.badge,.board-chip.mode,#new-job,#start)::before,.pulse,.agent-progress-loading-text,.job-actions:not([hidden]),.flow-step.active .flow-badge::before,.flow-step.active .flow-badge::after,.flow-step.active .flow-copy b,.flow-step.active .flow-tag::before,.flow-step.done .flow-badge::after,.flow-spark{animation:none}
   .flow-step.active .flow-copy b{color:var(--text-primary);background:none}
   button,#stage-fill,.board-switch,.board-switch::after,.workspace select,.segmented button,.flow-step,.flow-badge,.flow-fill{transition:none}
 }
 </style></head>
 <body>
+<canvas id="bg-wave" class="bg-wave" aria-hidden="true"></canvas>
+<div class="bg-aurora" aria-hidden="true"></div>
 <header class="topbar"><div class="topbar-inner">
   <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6H7v24h7L26 18 14 6Z" stroke="#58e6ca"/><path d="M23 6l10 12-10 12" stroke="#89aefc"/></svg>DuoRun<span>双 AI 桌面编程协作台</span></div>
   <div class="top-right">
-    <span class="badge" id="ver">本机控制台 · v1.5.0</span>
+    <span class="badge" id="ver">本机控制台 · v1.5.1</span>
     <button type="button" id="cmd-open" class="kbd-btn" title="快捷命令面板 (Ctrl+K)">⌘K</button>
     <div id="theme-switch" class="segmented" role="radiogroup" aria-label="外观模式">
       <button type="button" role="radio" data-theme="light" aria-checked="true" data-selected="true">浅色</button>
