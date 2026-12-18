@@ -1,8 +1,12 @@
-# Gemini 交接 · DuoRun 1.5.18
+# Gemini 交接 · DuoRun 1.5.19
 
-先读 [AGENTS.md](../AGENTS.md) 和 [操作说明](../README.txt)。当前基线为 `v1.5.18`，Windows 自动同步（`DuoRunAutoSync`）保持暂停。下一个补丁版为 `1.5.19`。
+先读 [AGENTS.md](../AGENTS.md) 和 [操作说明](../README.txt)。当前基线为 `v1.5.19`，Windows 自动同步（`DuoRunAutoSync`）保持暂停。下一个补丁版为 `1.5.20`。
 
-## 本次已发布改动（v1.5.18）
+## 本次已发布改动（v1.5.19）
+
+- 彻底重构侧栏「本机连接」UI 与连接动效：移除原包裹双引擎的 RGB 外框与左侧竖条，改为内嵌机架托盘 + 独立双节点模块化卡片（仅活跃节点带单色 GPU 同心 1.5px 流光边），并在双图标正中轴（`x=30px`）物理对接 1:1 硅光三通道总线、端口焊盘、旋转分划环中继核与右侧 11 柱行波遥测槽。
+
+## 此前已发布改动（v1.5.18）
 
 - 修复 Windows `MinAnimate=0` + 深色模式下 `.flow-step.active .flow-copy b` 因 `background: none` 重置 `background-clip: text` 出现白蓝矩形色块的问题，并解除流程条标题流光、状态点呼吸与连接轨流光粒子的动画冻结。
 
