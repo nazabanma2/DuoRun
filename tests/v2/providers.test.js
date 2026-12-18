@@ -50,3 +50,17 @@ test('codex-provider captures thread_id, streams reasoning/commands/text, and su
   assert.equal(res.commands[0].code, 0);
   assert.ok(seen.some((e) => e.type === 'command.completed' && e.code === 0));
 });
+
+test('missing resume retries exactly once with handoff, without repeating executed commands', async () => {
+  let calls = 0;
+  const codex = createCodexProvider({resolveBin:()=>['stub'], runProcess: async (_, args, opts) => {
+    if (!calls++) { assert.ok(args.includes('resume')); throw Error('thread not found'); }
+    assert.ok(!args.includes('resume'));
+    assert.match(opts.stdin,/previous turn/);
+    opts.onLine('{"type":"item.completed","item":{"type":"agent_message","text":"ok"}}');
+    opts.onLine('{"type":"turn.completed"}');
+  }});
+  const result = await codex.runTurn({threadId:'old', mode:'dev', prompt:'next', handoffSummary:'previous turn'});
+  assert.equal(calls,2);
+  assert.equal(result.warnings.length,1);
+});
