@@ -32,6 +32,9 @@ test('provision worktree, apply selected files to source working tree without gi
     fs.writeFileSync(path.join(ws.workDir, 'added.txt'), 'hi\n');
     fs.unlinkSync(path.join(ws.workDir, 'del.txt'));
 
+    const current = await mgr.getDiff(ws,{preview:true});
+    assert.match(current.files.find(f=>f.path==='added.txt').patch,/\+hi/);
+    assert.match(current.files.find(f=>f.path==='del.txt').patch,/-gone/);
     const applied = await mgr.apply(ws, { files: ['a.txt', 'added.txt', 'del.txt'], backupsRoot });
     assert.equal(applied.applied.length, 3);
     assert.equal(fs.readFileSync(path.join(repo, 'sub', 'a.txt'), 'utf8'), 'v2\n');
@@ -95,4 +98,30 @@ test('copy refuses traversal, hardlinks, junctions and stale concurrent previews
   const results = await Promise.allSettled([apply('original.txt'),apply('original.txt')]);
   assert.equal(results.filter(x => x.status === 'fulfilled').length,1);
   assert.equal(mgr.listBackups(backupsRoot).length,1);
+});
+
+test('review compares against current source including manual edits and permits only the viewed snapshot',async t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'duorun-dirty-source-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const sourceDir=path.join(root,'original'), backupsRoot=path.join(root,'backups');
+  fs.mkdirSync(sourceDir);
+  const source=path.join(sourceDir,'中文 空格.txt');
+  fs.writeFileSync(source,'baseline\n');
+  const wm=createWorkspaceManager({workspacesDir:path.join(root,'workspaces')});
+  const ws=await wm.provision({sessionId:'preview',sourceDir});
+  fs.writeFileSync(path.join(ws.workDir,'中文 空格.txt'),'generated\n');
+  fs.writeFileSync(source,'edited by user\n');
+  const diff=await wm.getDiff(ws,{preview:true});
+  assert.match(diff.files[0].patch,/-edited by user/);
+  assert.match(diff.files[0].patch,/\+generated/);
+  const input={files:['中文 空格.txt'],backupsRoot,requirePreview:true,previewId:diff.previewId};
+  fs.writeFileSync(source,'another edit\n');
+  const current=await wm.getDiff(ws,{preview:true});
+  await assert.rejects(wm.apply(ws,input),/重新/);
+  assert.equal(fs.readFileSync(source,'utf8'),'another edit\n');
+  await wm.apply(ws,{...input,previewId:current.previewId});
+  assert.equal(fs.readFileSync(source,'utf8'),'generated\n');
+  assert.equal((await wm.getDiff(ws,{preview:true})).summary.total,0);
+  await wm.rollback(ws,{backupsRoot});
+  assert.equal(fs.readFileSync(source,'utf8'),'another edit\n');
 });

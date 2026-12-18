@@ -120,6 +120,7 @@ async function getGitDiff(root, subPath = '', opts = {}) {
     }
     const st = fs.lstatSync(abs,{throwIfNoEntry:false});
     if (st && !st.isFile()) continue;
+    if (opts.namesOnly) { files.push({path:name,status}); continue; }
     let patch = '', binary = false;
     let tooLarge = st?.size > limit;
     if (!tooLarge || opts.file) {
@@ -144,5 +145,30 @@ async function getGitDiff(root, subPath = '', opts = {}) {
   }
   return summarize(files);
 }
-module.exports = { git, readGit, withRepoLock, detectGitRepo, createWorktree, removeWorktree,
+// Only names come from the isolated baseline. The user needs to review the
+// exact bytes that will be replaced, even when HEAD is clean in the worktree.
+async function compareForApply(ws, name, hashes, opts) {
+  const source = resolveSubPath(ws.sourceDir,name), work = resolveSubPath(ws.workDir,name);
+  const status = hashes.before === null ? 'A' : hashes.after === null ? 'D' : 'M';
+  const limit = opts.maxInlineBytes ?? LIMITS.MAX_DIFF_INLINE_BYTES;
+  const size = Math.max(...[source,work].map(file=>fs.statSync(file,{throwIfNoEntry:false})?.size || 0));
+  const file = {path:name,status,patch:'',tooLarge:size>limit,binary:false,additions:0,deletions:0};
+  if (!ws.hasGitBaseline) return {...file,unavailable:true};
+  if (file.tooLarge && !opts.file) return file;
+  if (size > 16*1024*1024) throw Error('文件过大，请在编辑器中核对');
+  const result = await git(ws.workDir,['-c','core.autocrlf=false','diff','--no-index','--no-ext-diff',
+    '--no-textconv','--no-color','--',status==='A'?'/dev/null':source,status==='D'?'/dev/null':work],
+    {allowNonZero:true});
+  if (result.code !== 0 && result.code !== 1) throw Error('无法对照原项目文件');
+  file.binary = /^Binary files /m.test(result.out);
+  const offset = result.out.search(/^@@ /m);
+  if (offset < 0) return file;
+  const hunks = result.out.slice(offset);
+  file.additions = (hunks.match(/^\+/gm) || []).length;
+  file.deletions = (hunks.match(/^-/gm) || []).length;
+  file.tooLarge ||= Buffer.byteLength(hunks)>limit;
+  if (!file.tooLarge || opts.file) file.patch = clean(hunks);
+  return file;
+}
+module.exports = { compareForApply, git, readGit, withRepoLock, detectGitRepo, createWorktree, removeWorktree,
   ensureExclude, changes, ignored, summarize, getGitDiff };

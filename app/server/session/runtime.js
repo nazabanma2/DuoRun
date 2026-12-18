@@ -78,8 +78,8 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
     if (previous || input.handoffFromLast || roleHint) {
       const recentMessages = store.readEvents(id).filter(e => ['user.message','turn.completed','relay.note'].includes(e.type))
         .map(e => ({who:e.agent || 'user', text:e.text}));
-      const diff = await wm.getDiff(ws);
-      const diffSummary = diff.files.map(f => f.status+' '+f.path+' +'+f.additions+' -'+f.deletions).join('\n');
+      const diff = await wm.getDiff(ws,{namesOnly:true});
+      const diffSummary = diff.files.map(f => f.status+' '+f.path).join('\n');
       const handoff = writeHandoffFile(wm,ws,{title:meta.title,recentMessages,diffSummary,...meta.relayState});
       req.handoffFileRel = handoff.relPath;
       req.handoffSummary = handoff.summary;
@@ -101,7 +101,7 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
     meta.lastAgent = agent;
     save();
     if (mode === 'dev') {
-      const {summary} = await wm.getDiff(ws);
+      const {summary} = await wm.getDiff(ws,{namesOnly:true});
       event('diff.updated',{summary});
     }
     checkStopped();

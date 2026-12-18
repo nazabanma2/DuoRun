@@ -107,7 +107,7 @@ export function mountDiffDrawer({root,store,api,notice}) {
     busy = true;
     sync();
     try {
-      await api.post('/api/sessions/'+id+'/'+action,{files:paths,confirm:true});
+      await api.post('/api/sessions/'+id+'/'+action,{files:paths,previewId:store.getState().diff?.previewId,confirm:true});
       notice(action === 'apply' ? '已回写并保存备份':'已撤销上一次回写');
       if (id === active()) await refresh();
     } catch (e) {

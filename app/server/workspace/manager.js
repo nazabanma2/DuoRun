@@ -3,7 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { WORKSPACES_DIR } = require('../shared/constants');
 const { safeDirectory, validateSource, resolveSubPath, ensureDirectory, shouldIgnore, tryRealpath, inside } = require('../shared/paths');
-const { detectGitRepo, readGit, createWorktree, removeWorktree, getGitDiff, ensureExclude, changes, withRepoLock } = require('./git');
+const { randomUUID } = require('node:crypto');
+const { compareForApply, summarize, detectGitRepo, readGit, createWorktree, removeWorktree, getGitDiff, ensureExclude, changes, withRepoLock } = require('./git');
 const { createCopyWorkspace, removeCopyWorkspace, initLocalGitBaseline, manifestDiff } = require('./copy-store');
 const { applyChangesToSource, rollbackApply, listBackups, signature, atomicWrite } = require('./apply-engine');
 const { buildInjectedEnv } = require('./env-bridge');
@@ -101,31 +102,41 @@ function createWorkspaceManager({ workspacesDir = WORKSPACES_DIR } = {}) {
   }
   async function getDiff(ws,opts={}) {
     validate(ws);
-    const diff = ws.hasGitBaseline ? await getGitDiff(ws.wtRoot,ws.subPath,{ ...opts,base:ws.base }) :
-      await manifestDiff(ws.workDir,ws.hashes,opts);
-    if (opts.preview && ws.sourceDir) {
-      const record = opts.file && previews.get(ws.sessionId) || new Map();
-      for (const f of diff.files) {
-        if (f.tooLarge && !opts.file) continue;
-        record.set(f.path,{before:signature(ws.sourceDir,f.path),after:signature(ws.workDir,f.path)});
-      }
-      previews.set(ws.sessionId,record);
+    const preview = opts.preview && ws.sourceDir;
+    const diff = ws.hasGitBaseline ? await getGitDiff(ws.wtRoot,ws.subPath,{
+      ...opts,base:ws.base,namesOnly:!!(preview || opts.namesOnly)
+    }) : await manifestDiff(ws.workDir,ws.hashes,opts);
+    if (!preview) return diff;
+    const record = opts.file && previews.get(ws.sessionId) || {id:randomUUID(),items:new Map()};
+    const files = [];
+    for (const {path:name} of diff.files) {
+      const before = signature(ws.sourceDir,name), after = signature(ws.workDir,name);
+      record.items.delete(name);
+      if (before === after) continue;
+      const file = await compareForApply(ws,name,{before,after},opts);
+      if (signature(ws.sourceDir,name) !== before || signature(ws.workDir,name) !== after)
+        throw Error('比较时文件发生变化，请重新查看差异');
+      files.push(file);
+      if (!file.tooLarge || opts.file) record.items.set(name,{before,after});
     }
-    return diff;
+    previews.set(ws.sessionId,record);
+    return {...summarize(files),previewId:record.id};
   }
   async function inspectDirty(ws) {
     const {summary} = await getDiff(ws);
     return {hasChanges:summary.total > 0,total:summary.total};
   }
-  async function apply(ws,{files,backupsRoot,requirePreview=false}) {
+  async function apply(ws,{files,backupsRoot,requirePreview=false,previewId}) {
     validate(ws);
     const result = await applyChangesToSource({ sourceDir:ws.sourceDir, workDir:ws.workDir, repoKey:key(ws), files, backupsRoot,
       async verify(items) {
-        const diff = await getDiff(ws);
+        const diff = await getDiff(ws,{namesOnly:true});
         const allowed = new Set(diff.files.map(f => f.path));
         for (const item of items) {
           if (!allowed.has(item.path)) throw Error('文件不在变更清单中');
-          const prev = previews.get(ws.sessionId)?.get(item.path);
+          const record = previews.get(ws.sessionId);
+          if (previewId && previewId !== record?.id) throw Error('差异预览已过期，请重新核对');
+          const prev = record?.items.get(item.path);
           if (requirePreview && (!prev || prev.before !== item.before || prev.after !== item.after))
             throw Error('原项目或工作区已变化，请重新查看差异并确认');
         }

@@ -97,7 +97,7 @@ function createSessionManager({store,registry,workspaceManager:wm,legacyReader})
   }
   function change(id,kind,input) {
     return exclusive(id,async meta => {
-      const args = {backupsRoot:store.getBackupsDir(id),files:input.files,applyId:input.applyId,requirePreview:true};
+      const args = {backupsRoot:store.getBackupsDir(id),files:input.files,previewId:input.previewId,applyId:input.applyId,requirePreview:true};
       const result = await wm[kind](meta.workspace,args);
       publish(meta,store.appendEvent(id,{type:'workspace.'+kind,applyId:result.applyId,conflicts:result.conflicts,
         count:result.applied?.length ?? result.restored?.length}));
