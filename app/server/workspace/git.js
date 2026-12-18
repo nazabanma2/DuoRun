@@ -112,7 +112,12 @@ async function getGitDiff(root, subPath = '', opts = {}) {
   const files = [];
   for (const [name,status] of await changes(root,subPath,base)) {
     if (opts.file && opts.file !== name) continue;
-    const abs = resolveSubPath(dir,name);
+    let abs;
+    try { abs = resolveSubPath(dir,name); }
+    catch (error) {
+      if (opts.file) throw error;
+      continue; // An unrelated link must never be offered for preview or apply.
+    }
     const st = fs.lstatSync(abs,{throwIfNoEntry:false});
     if (st && !st.isFile()) continue;
     let patch = '', binary = false;
