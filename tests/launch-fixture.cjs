@@ -24,8 +24,7 @@ cp.spawn=(exe,args)=>{
   const mock=new (require('node:events').EventEmitter)();
   mock.unref=()=>{};
   (async()=>{
-    const res=await fetch(url.origin+'/state',{method:'POST',body:'{}',
-      headers:{Origin:url.origin,'Content-Type':'application/json','X-DuoRun':url.hash.slice(1)}});
+    const res=await fetch(url.origin+'/api/health',{headers:{'X-DuoRun':url.hash.slice(1)}});
     assert.equal(res.status,200);
     assert.equal((await res.json()).offline,true);
     fs.appendFileSync(path.join(home,'opened'),process.pid+' '+url.port+'\n');

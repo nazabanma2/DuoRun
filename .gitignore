@@ -17,3 +17,8 @@ desktop.ini
 # 自动同步运行文件
 .auto-sync.log
 .auto-sync.lock
+
+# Local DuoRun data stays outside source control
+.duorun/
+.duorun-jobs/
+DuoRun-Projects/

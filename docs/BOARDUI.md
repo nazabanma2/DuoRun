@@ -1,8 +1,10 @@
 # BoardUI 原生组件移植说明
 
-DuoRun 在 [index.html](../app/ui/index.html) 与 [ui.js](../app/ui/ui.js) 中移植了 [BoardUI 免费组件](https://github.com/BoardUI/boardui/tree/8190cb4318307e7c3ed193e2a6bc6c18fcc73517/components/base) 的设计 Token、布局、样式与交互规范。固定提交为 `8190cb4318307e7c3ed193e2a6bc6c18fcc73517`。版权所有 © 2026 Mertcan Dundar Esmergul (BoardUI)。随附未改动的 [MIT 许可](../BOARDUI-LICENSE.txt)。
+DuoRun 在 [index.html](../app/ui/index.html) 与 [原生模块](../app/ui/modules/)及[样式](../app/ui/styles/) 中移植了 [BoardUI 免费组件](https://github.com/BoardUI/boardui/tree/8190cb4318307e7c3ed193e2a6bc6c18fcc73517/components/base) 的设计 Token、布局、样式与交互规范。固定提交为 `8190cb4318307e7c3ed193e2a6bc6c18fcc73517`。版权所有 © 2026 Mertcan Dundar Esmergul (BoardUI)。随附未改动的 [MIT 许可](../BOARDUI-LICENSE.txt)。
 
-| 上游源码（相对仓库根目录） | DuoRun 中的实现 |
+v2 沿用双主题变量、圆角、阴影、状态灯与顶部外观切换器。会话列表、对话区和差异抽屉使用新的原生 DOM 模块。下表保留 v1 移植记录，旧选择器仅用于追溯来源。
+
+| 上游源码（相对仓库根目录） | DuoRun v1 中的实现 |
 | --- | --- |
 | styles/theme.css & styles/globals.css | 浅色 / 深色双套语义 Token（iOS 生态色板）、层级阴影（`--shadow-sidebar`、`--shadow-card`、`--shadow-dropdown`）、`.agent-progress-loading-text` AI 流光文字与 View Transition 圆形主题切换。 |
 | components/base/buttons/button.tsx & icon-button.tsx | Primary 蓝色渐变高光按钮、Secondary 细边卡片按钮、Danger 红色按钮及按压缩放动效，适配中文宽度与紧凑操作区。 |

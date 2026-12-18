@@ -27,15 +27,15 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Parse version from app/server/core.js
+      - name: Parse version from app/server/shared/constants.js
         id: ver
         run: |
           node -e '
             const fs = require("fs");
-            const content = fs.readFileSync("app/server/core.js", "utf8");
+            const content = fs.readFileSync("app/server/shared/constants.js", "utf8");
             const match = content.match(/const\s+VERSION\s*=\s*[\x27"]([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)[\x27"]/);
             if (!match) {
-              console.error("Failed to parse VERSION from app/server/core.js");
+              console.error("Failed to parse VERSION from app/server/shared/constants.js");
               process.exit(1);
             }
             const version = match[1];
