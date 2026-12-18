@@ -113,6 +113,7 @@ function createSessionManager({store,registry,workspaceManager:wm,legacyReader})
     workspace:id=>runtime(id).getMeta().workspace,
     getDiff:(id,opts)=>wm.getDiff(runtime(id).getMeta().workspace,{...opts,preview:true}),
     apply:(id,input)=>change(id,'apply',input),rollback:(id,input)=>change(id,'rollback',input),
+    notifyProviders:()=>bus.emit('global',{type:'providers.updated'}),
     subscribe,subscribeGlobal:fn=>subscribe('global',fn),
     getEventsSince(id,seq) { runtime(id); return store.readEvents(id,seq); },
     hasActiveRuns:()=>!!(creating || mutations.size || active().length),
