@@ -49,9 +49,19 @@ if(role==='host'){
     let step=0;
     require('node:readline').createInterface({input:process.stdin}).on('line',line=>{
       const m=JSON.parse(line);trace({role,method:m.method});
-      assert.equal(m.method,['initialize','initialized','model/list','model/list'][step++]);
+      assert.equal(m.method,step===0?'initialize':step===1?'initialized':m.method==='account/rateLimits/read'?'account/rateLimits/read':'model/list');
+      step++;
       if(step===1){assert.ok(m.params.clientInfo.name);output({id:m.id,result:{userAgent:'test'}})}
       if(step===2)assert.equal(m.id,undefined);
+      if(step>=3&&m.method==='account/rateLimits/read'){
+        if(fs.existsSync(path.join(home,'codex-live-quota'))){
+          const future=Math.floor(Date.now()/1000)+7200;
+          output({id:m.id,result:{rateLimits:{limitId:'codex',primary:{usedPercent:0,windowDurationMins:300,resetsAt:future},secondary:{usedPercent:35,windowDurationMins:10080,resetsAt:future+86400},planType:'plus'}}});
+        }else{
+          output({id:m.id,error:{code:-32601,message:'method not found'}});
+        }
+        return;
+      }
       if(step>=3){
         assert.equal(m.params.cursor,step===3?undefined:'next');
         assert.equal(m.params.includeHidden,false);

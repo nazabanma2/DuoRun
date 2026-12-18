@@ -4,6 +4,15 @@
 
 ---
 
+## [1.5.11] - 2026-12-18
+
+- **修复 Codex 余额显示过时、手动刷新无效的问题**：
+  - `POST /quota` 优先通过只读的 `codex app-server` `account/rateLimits/read` RPC 实时获取 Codex 账号的 5 小时与每周剩余额度（支持自动识别 Microsoft Store 内置 Codex CLI，不发起生成、不消耗额度）。
+  - 当 RPC 不可用而回退扫描本地 `~/.codex/sessions/*.jsonl` 时，增加 `resets_at` 过期判断：重置时间已过的窗口不再继续展示昨日残留的低余量，而是正确按已重置处理，并优先匹配 `limit_id: "codex"` 主额度池。
+  - 前端侧栏同时展示 `5h` 与 `周` 剩余额度，并为「刷新额度」按钮增加「刷新中…」加载态反馈与防重复点击。
+
+---
+
 ## [1.5.10] - 2026-12-18
 
 - **深浅色对比度与可读性优化（WCAG AA）**：提升浅色/深色模式下静音说明文字（`--text-muted`）、次级文本（`--text-secondary`）、蓝色链接/状态胶囊（`--accent-text`）、深色模式 Gemini 紫色标签（`--indigo-text`）及危险操作文案的文字对比度，保证正常文本与状态信息清晰易读。

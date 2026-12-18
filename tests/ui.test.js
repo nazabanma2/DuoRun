@@ -462,4 +462,7 @@ test('UI/UX 可访问性与交互反馈：焦点偏移、预设态、字数阈�
   context.closePalette();
   assert.equal(el['cmd-palette'].hidden,true);
   assert.equal(restored,true);
+  const pair=context.formatQuotaPair(100,65,'暂无');
+  assert.equal(pair.pct,65);
+  assert.equal(pair.label,'5h 100% · 周 65%');
 });

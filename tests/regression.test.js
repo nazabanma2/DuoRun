@@ -4,7 +4,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {clean,isTestCommand,marker,pipeline,codexResult,agyResult,copyProject,copySelectedAsync,listSource,snapshot,shouldIgnore,run,tool}=require('../app/server/core');
-const {parseAgyUsage,readCodexQuota}=require('../app/server/quota');
+const {parseAgyUsage,parseCodexRateLimits,readCodexQuota}=require('../app/server/quota');
 
 const lines=(...items)=>items.map(x=>JSON.stringify(x)).join('\n');
 const msg=text=>({type:'item.completed',item:{type:'agent_message',text}});
@@ -283,12 +283,18 @@ test('parseAgyUsage 与 readCodexQuota 正确解析额度并清理控制序列',
   assert.equal(readCodexQuota(d).ok,false);
   const sessDir=path.join(d,'.codex','sessions','2026','12');
   fs.mkdirSync(sessDir,{recursive:true});
+  const future=Math.floor(Date.now()/1000)+3600;
+  const past=Math.floor(Date.now()/1000)-3600;
   fs.writeFileSync(path.join(sessDir,'rollout.jsonl'),[
     JSON.stringify({type:'meta'}),
-    JSON.stringify({payload:{rate_limits:{primary:{used_percent:18.5,resets_at:1797500000},secondary:{used_percent:4}}}})
+    JSON.stringify({payload:{rate_limits:{limit_id:'codex',primary:{used_percent:18.5,resets_at:future},secondary:{used_percent:4,resets_at:future+86400}}}})
   ].join('\n'));
   const cx=readCodexQuota(d);
   assert.equal(cx.ok,true);
   assert.equal(cx.remainingPercent,81.5);
   assert.equal(cx.secondaryRemainingPercent,96);
+  const expired=parseCodexRateLimits({rateLimits:{limitId:'codex',primary:{usedPercent:91,resetsAt:past},secondary:{usedPercent:35,resetsAt:future}}});
+  assert.equal(expired.ok,true);
+  assert.equal(expired.remainingPercent,100);
+  assert.equal(expired.secondaryRemainingPercent,65);
 });

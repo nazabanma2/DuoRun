@@ -1,8 +1,12 @@
-# Gemini 交接 · DuoRun 1.5.10
+# Gemini 交接 · DuoRun 1.5.11
 
-先读 [AGENTS.md](../AGENTS.md) 和 [操作说明](../README.txt)。当前基线为 `v1.5.10`，Windows 自动同步（`DuoRunAutoSync`）保持暂停。下一个补丁版为 `1.5.11`。
+先读 [AGENTS.md](../AGENTS.md) 和 [操作说明](../README.txt)。当前基线为 `v1.5.11`，Windows 自动同步（`DuoRunAutoSync`）保持暂停。下一个补丁版为 `1.5.12`。
 
-## 本次已发布改动（v1.5.10）
+## 本次已发布改动（v1.5.11）
+
+- 修复 Codex 余额显示不准确且刷新无效的问题：`app/server/quota.js` 改为优先通过 `codex app-server` 的只读 `account/rateLimits/read` RPC 实时读取 5 小时/周剩余额度，失败时回退扫描 `.codex/sessions/*.jsonl` 并校验 `resets_at` 过期自动归位；前端 `app/ui/ui.js` 同步展示 `5h` 与 `周` 额度并为「刷新额度」补充加载态。
+
+## 此前已发布改动（v1.5.10）
 
 - 依据 `ui-ux-pro-max` 规范系统优化前端界面：全面提升浅/深色主题文本与语义色对比度（含深色模式 Gemini 紫色标签与静音文字），新增 `scroll-padding-top` 避免吸顶顶栏遮挡键盘焦点，完善外观切换器方向键导航与 `Ctrl+K` 命令面板的无障碍属性、空结果提示及焦点还原。
 - 优化视觉层级与微交互：用矢量 SVG 替换源目录浏览器的文件夹 Emoji，修复模型设置卡片纵向拉伸留白，增强任务历史选中态、协作日志卡片化与命令分组折叠样式，补充预设按钮激活态与字数阈值提醒。

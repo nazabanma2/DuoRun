@@ -471,20 +471,34 @@ function renderQuotaBar(prefix,pct,label){
     fill.className='quota-fill'+(typeof pct==='number'?(v<=10?' low':v<=30?' warn':''):'');
   }
 }
+function formatQuotaPair(primary,secondary,emptyText){
+  const hasP=typeof primary==='number'&&Number.isFinite(primary);
+  const hasS=typeof secondary==='number'&&Number.isFinite(secondary);
+  if(hasP&&hasS)return {pct:Math.min(primary,secondary),label:`5h ${primary}% · 周 ${secondary}%`};
+  if(hasP)return {pct:primary,label:`5h 剩余 ${primary}%`};
+  if(hasS)return {pct:secondary,label:`周 剩余 ${secondary}%`};
+  return {pct:null,label:emptyText};
+}
+let quotaLoading=false;
 async function loadQuota(refresh=false){
+  if(quotaLoading)return;
+  quotaLoading=true;
+  const btn=$('refresh-quota');
+  if(btn){btn.disabled=true;btn.textContent='刷新中…'}
   try{
     const r=await fetch('/quota',{method:'POST',headers:{'X-DuoRun':key||'','Content-Type':'application/json'},body:JSON.stringify({refresh})});
     const q=await r.json();
     if(!r.ok)throw Error(q.error||'查询失败');
-    const agyPct=q.agy?.gemini?.fiveHourRemaining??q.agy?.gemini?.weeklyRemaining;
-    const agyLabel=typeof agyPct==='number'?`5h/周 剩余 ${agyPct}%`:(q.agy?.error||'暂无数据');
-    renderQuotaBar('agy',agyPct,agyLabel);
-    const cxPct=q.codex?.remainingPercent??q.codex?.secondaryRemainingPercent;
-    const cxLabel=typeof cxPct==='number'?`剩余 ${cxPct}%`:(q.codex?.error||'暂无采样');
-    renderQuotaBar('codex',cxPct,cxLabel);
+    const agyQ=formatQuotaPair(q.agy?.gemini?.fiveHourRemaining,q.agy?.gemini?.weeklyRemaining,q.agy?.error||'暂无数据');
+    renderQuotaBar('agy',agyQ.pct,agyQ.label);
+    const cxQ=formatQuotaPair(q.codex?.remainingPercent,q.codex?.secondaryRemainingPercent,q.codex?.error||'暂无采样');
+    renderQuotaBar('codex',cxQ.pct,cxQ.label);
   }catch{
     renderQuotaBar('agy',null,'暂不可用');
     renderQuotaBar('codex',null,'暂不可用');
+  }finally{
+    quotaLoading=false;
+    if(btn){btn.disabled=false;btn.textContent='刷新额度'}
   }
 }
 const PRESETS={

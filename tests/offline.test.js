@@ -619,4 +619,11 @@ test('POST /quota 返回 Antigravity 与 Codex 本地额度且受令牌保护',a
   assert.equal(q.agy.gemini.fiveHourRemaining,88);
   assert.equal(q.codex.ok,true);
   assert.equal(q.codex.remainingPercent,88);
+  assert.equal(q.codex.source,'session');
+  fs.writeFileSync(path.join(a.home,'codex-live-quota'),'1');
+  const qLive=await a.api('quota',{refresh:true});
+  assert.equal(qLive.codex.ok,true);
+  assert.equal(qLive.codex.source,'live');
+  assert.equal(qLive.codex.remainingPercent,100);
+  assert.equal(qLive.codex.secondaryRemainingPercent,65);
 });
