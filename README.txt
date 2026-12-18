@@ -1,4 +1,4 @@
-DuoRun 2.0.0  |  Windows 双 AI 对话工作台
+DuoRun 2.0.1  |  Windows 双 AI 对话工作台
 
 快速开始
 1. 准备 Windows PowerShell 5.1、Node.js 18+ 和 Git 2.x。完整解压项目到独立目录。无需 npm install 或管理员权限。

@@ -25,9 +25,11 @@ test('entry, documentation, workflow and version metadata agree on one v2 releas
   const source=read('app/server/shared/constants.js');
   const parser=workflow.match(/const match = content\.match\(\/(.+)\/\);/)[1];
   assert.equal(source.match(new RegExp(parser))[1],VERSION);
-  const notes=read('CHANGELOG.md').split(/^---$/m)[1].trim();
+  const changelog=read('CHANGELOG.md');
+  const notes=changelog.split(/^---$/m)[1].trim();
   assert.ok(notes.startsWith('## ['+VERSION+'] - '));
-  assert.ok(notes.includes('回写'));
+  assert.ok(notes.length > 20);
+  assert.ok(changelog.includes('## [2.0.0] - ') && changelog.includes('回写'));
 });
 
 test('module dependencies stay within the design layers',()=>{

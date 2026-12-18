@@ -96,7 +96,7 @@ export function enhanceSelect(select, config = {}) {
   let optionNodes = [];
 
   function visibleOptions() {
-    return [...select.options].filter(opt => !(placeholderAsLabel && opt.value === ''));
+    return [...select.options].filter(opt => opt.dataset.placeholder !== 'true' && !(placeholderAsLabel && opt.value === ''));
   }
 
   function sync() {
@@ -122,9 +122,9 @@ export function enhanceSelect(select, config = {}) {
       leadSlot.hidden = true;
     }
 
-    const isPlaceholder = !value && selectedOpt && (selectedOpt.textContent.includes('请选择') || placeholderAsLabel);
+    const isPlaceholder = !value && selectedOpt && (selectedOpt.dataset.placeholder === 'true' || selectedOpt.textContent.includes('请选择') || placeholderAsLabel);
     trigger.classList.toggle('is-placeholder', !!isPlaceholder && !placeholderAsLabel);
-    trigger.classList.toggle('is-invalid', !!selectedOpt?.disabled);
+    trigger.classList.toggle('is-invalid', !!selectedOpt?.disabled && !isPlaceholder);
     if (open) renderOptions();
   }
 

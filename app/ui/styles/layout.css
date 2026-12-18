@@ -307,6 +307,13 @@ dialog label{display:grid;gap:6px;font-size:13px;font-weight:500}
 dialog form>.row>input{flex:1}
 dialog .row button[data-close]{width:30px;height:30px;padding:0;border-radius:9px;background:transparent;border-color:transparent}
 dialog .row button[data-close]:hover{background:var(--bg-hover)}
+.toggle-inline{
+  padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg-secondary);
+  cursor:pointer;font-weight:500;
+  transition:border-color var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out);
+}
+.toggle-inline:hover{border-color:var(--line-strong)}
+.toggle-inline:has(input:checked){border-color:color-mix(in srgb,var(--accent) 44%,transparent);background:var(--bg-selected)}
 .radio-card{
   display:flex!important;align-items:flex-start!important;gap:10px!important;
   padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg-secondary);

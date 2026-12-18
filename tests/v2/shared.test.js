@@ -9,8 +9,8 @@ const { clean } = require('../../app/server/shared/redact');
 const { shouldIgnore, inside, safeDirectory, validateSource, resolveSubPath } = require('../../app/server/shared/paths');
 const { runProcess } = require('../../app/server/shared/proc');
 
-test('constants expose v2.0.0 and exact spec limits', () => {
-  assert.equal(VERSION, '2.0.0');
+test('constants expose v2 release version and exact spec limits', () => {
+  assert.equal(VERSION, '2.0.1');
   assert.equal(LIMITS.MAX_MESSAGE_CHARS, 50000);
   assert.equal(LIMITS.MAX_JSON_BYTES, 2 * 1024 * 1024);
   assert.equal(LIMITS.MAX_ATTACHMENT_BYTES, 5 * 1024 * 1024);

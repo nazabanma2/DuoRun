@@ -79,3 +79,11 @@ test('Antigravity does not infer levels when labels contradict the CLI IDs or fa
   const options = buildModelMenu('agy',items);
   assert.deepEqual([...options.keys()],['','a-high','a-low','b-low','c-high']);
 });
+
+test('effortLabel formats thinking levels symmetrically without Chinese explanation prefixes', async () => {
+  const { effortLabel } = await menu;
+  for (const level of ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']) {
+    assert.equal(effortLabel(level), level);
+  }
+  assert.equal(effortLabel(''), '');
+});

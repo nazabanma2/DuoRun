@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createApp } = require('../../app/server/index');
+const { VERSION } = require('../../app/server/shared/constants');
 
 test('createApp wires full v2 stack cleanly in offline mode and serves /api/health', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'duorun-v2-app-'));
@@ -15,7 +16,7 @@ test('createApp wires full v2 stack cleanly in offline mode and serves /api/heal
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.ok, true);
-    assert.equal(body.version, '2.0.0');
+    assert.equal(body.version, VERSION);
     assert.equal(body.offline, true);
     assert.equal(app.sessionManager.hasActiveRuns(), false);
   } finally {

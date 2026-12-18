@@ -84,23 +84,27 @@ export function mountComposer({ api, store, select, createSession, notice }) {
 
   function updateSettingsSummary() {
     const label = $('settings-label');
+    const toggle = $('settings-toggle');
     if (!label) return;
     if (agent.value === 'relay') {
       label.textContent = '接力配置';
+      if (toggle) toggle.title = '双核接力配置与双方模型设置';
       return;
     }
     const id = agent.value;
     const row = menus[id]?.get(model(id)?.value);
     const mName = row?.name || model(id)?.selectedOptions?.[0]?.text || '模型';
     const lvl = effort(id)?.value;
+    let summary;
     if (!model(id)?.value) {
-      label.textContent = '模型 · 沿用 CLI';
+      summary = '模型 · 沿用 CLI';
     } else if (lvl) {
-      const shortLvl = effortLabel(lvl).split(' · ')[0];
-      label.textContent = mName + ' · ' + shortLvl;
+      summary = mName + ' · ' + effortLabel(lvl);
     } else {
-      label.textContent = mName;
+      summary = mName;
     }
+    label.textContent = summary;
+    if (toggle) toggle.title = names[id] + '：' + summary + '（点击调整模型与思考程度）';
   }
 
   function refreshControls() {
@@ -134,7 +138,7 @@ export function mountComposer({ api, store, select, createSession, notice }) {
     $('advice').textContent = [...blocked, ...warnings].join(' ');
     $('advice').hidden = !$('advice').textContent;
     $('send').disabled = !!(blocked.length || attaching || sending || s.activeMeta?.pendingGate === 'plan' || !input.value.trim());
-    $('count').textContent = input.value.length ? input.value.length.toLocaleString() + ' / 50,000' : 'Ctrl + Enter 发送';
+    $('count').textContent = input.value.length ? input.value.length.toLocaleString() + ' / 50,000' : 'Ctrl+Enter 发送';
     syncSelect(agent);
     syncSelect(mode);
     syncSelect(planner);
@@ -150,9 +154,15 @@ export function mountComposer({ api, store, select, createSession, notice }) {
 
   function fillEffort(id, previous = '') {
     const levels = menus[id].get(model(id).value)?.levels;
-    const options = [new Option(levels?.has('') ? '默认思考' : '请选择档位', '')];
+    const hasDefault = !!levels?.has('');
+    const first = new Option(hasDefault ? '默认思考' : '请选择档位', '');
+    if (!hasDefault) {
+      first.disabled = true;
+      first.dataset.placeholder = 'true';
+    }
+    const options = [first];
     for (const level of levels?.keys() || []) {
-      if (level) options.push(new Option(id === 'agy' ? effortLabel(level) : level, level));
+      if (level) options.push(new Option(effortLabel(level), level));
     }
     if (previous && !levels?.has(previous)) {
       const unavailable = new Option(effortLabel(previous) + '（已失效）', previous);
@@ -161,6 +171,7 @@ export function mountComposer({ api, store, select, createSession, notice }) {
     }
     effort(id).replaceChildren(...options);
     effort(id).value = previous;
+    if (!previous) first.selected = true;
     effort(id).disabled = !levels || options.length === 1;
     syncSelect(effort(id));
   }
@@ -199,11 +210,12 @@ export function mountComposer({ api, store, select, createSession, notice }) {
       await Promise.all(Object.keys(names).map(async id => {
         const cat = await api.post('/api/models', { provider: id, refresh: force });
         const prev = model(id).value, level = effort(id).value;
-        const previousName = menus[id].get(prev)?.name || model(id).selectedOptions[0].text;
+        const previousName = menus[id].get(prev)?.name || model(id).selectedOptions[0]?.text || prev;
         menus[id] = buildModelMenu(id, cat.items);
         model(id).replaceChildren(...Array.from(menus[id], ([key, row]) => new Option(row.name, key)));
         if (!menus[id].has(prev)) {
-          const missing = new Option(previousName, prev);
+          const missingLabel = previousName.endsWith('（已失效）') ? previousName : previousName + '（已失效）';
+          const missing = new Option(missingLabel, prev);
           missing.disabled = true;
           model(id).append(missing);
         }
@@ -227,7 +239,7 @@ export function mountComposer({ api, store, select, createSession, notice }) {
     if (!show) closeAllMenus();
     settings.hidden = !show;
     $('settings-toggle').setAttribute('aria-expanded', String(show));
-    if (show && !store.getState().models.agy) loadModels(false);
+    if (show && (!store.getState().models.agy || !store.getState().models.codex)) loadModels(false);
   }
 
   $('settings-toggle').onclick = () => showSettings(settings.hidden);

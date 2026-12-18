@@ -40,6 +40,9 @@ function renderQuotaBar(prefix, pct, label) {
   if (grid?.dataset) grid.dataset.single = 'true';
   if (lbl) lbl.textContent = '额度';
   setQuotaMeter($(prefix + '-quota'), $(prefix + '-quota-fill'), pct, label);
+  const c5 = $(prefix + '-quota-5h-cell'), cW = $(prefix + '-quota-week-cell');
+  if (c5) c5.title = label ? `额度：${label}` : '';
+  if (cW) cW.title = '';
 }
 
 function renderQuotaDual(prefix, fiveHour, weekly, fallback, resets = {}) {
@@ -161,7 +164,9 @@ export function mountSidebar({ store, api, select, notice, createSession }) {
   }
 
   async function providers(refresh = false) {
-    $('detect').disabled = true;
+    const btn = $('detect');
+    btn.disabled = true;
+    if (refresh) btn.textContent = '检测中…';
     try {
       const info = refresh ? await api.post('/api/providers/detect') : await api.get('/api/providers');
       store.setProviders(info);
@@ -176,7 +181,7 @@ export function mountSidebar({ store, api, select, notice, createSession }) {
         $(id).title = [tool.text, ...(tool.capabilities?.reasons || [])].join('\n');
       }
     } catch (e) { notice(e.message); }
-    finally { $('detect').disabled = false; }
+    finally { btn.disabled = false; btn.textContent = '重新检测'; }
   }
 
   async function quota(refresh = false) {
@@ -189,7 +194,7 @@ export function mountSidebar({ store, api, select, notice, createSession }) {
       const a = q.agy?.gemini, c = q.codex;
       renderQuotaDual('agy', a?.fiveHourRemaining, a?.weeklyRemaining, q.agy?.mock ? '模拟模式' : '暂无数据',
         { fiveHour: a?.fiveHourResetsAt, weekly: a?.weeklyResetsAt });
-      renderQuotaDual('codex', c?.remainingPercent, c?.secondaryRemainingPercent, c?.mock ? '模拟模式' : '暂无采样',
+      renderQuotaDual('codex', c?.remainingPercent, c?.secondaryRemainingPercent, c?.mock ? '模拟模式' : '暂无数据',
         { fiveHour: c?.resetsAt, weekly: c?.secondaryResetsAt });
     } catch (e) { notice(e.message); }
     finally { btn.disabled = false; btn.textContent = '刷新额度'; }

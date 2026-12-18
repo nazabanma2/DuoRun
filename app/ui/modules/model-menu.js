@@ -1,17 +1,15 @@
-const labels = new Map([
-  ['minimal','极低 · Minimal'],['low','低 · Low'],['medium','中 · Medium'],
-  ['high','高 · High'],['xhigh','超高 · XHigh'],['max','最大 · Max'],['ultra','极高 · Ultra']
-]);
-export const effortLabel = level => labels.get(level) || level;
+const levelOrder = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
+const knownLevels = new Set(levelOrder);
+export const effortLabel = level => String(level || '');
 
 function agyVariant(row) {
   if (row.family) return row.family;
   // With opaque IDs only infer known effort suffixes, never (Neon) or (Carbon).
   const match = row.name.match(/^(.+?)\s+\(([a-z]+)\)$/i);
   const level = match?.[2].toLowerCase();
-  if (!labels.has(level)) return {name:row.name,level:''};
+  if (!knownLevels.has(level)) return {name:row.name,level:''};
   const suffix = row.id.match(/-([a-z]+)$/i)?.[1].toLowerCase();
-  if (labels.has(suffix) && suffix!==level) return null;
+  if (knownLevels.has(suffix) && suffix!==level) return null;
   return {name:match[1],level};
 }
 
@@ -30,7 +28,7 @@ function agyFamilies(items) {
     const stems = new Set(rows.map(x=>x.row.family?.stem).filter(Boolean));
     if (stems.size > 1) continue;
     const levels = new Map();
-    for (const level of ['',...labels.keys()]) {
+    for (const level of ['', ...levelOrder]) {
       const item = rows.find(x=>x.level===level);
       // The exact model ID already encodes the effort. Do not also pass --effort.
       if (item) levels.set(level,{model:item.row.id,effort:''});

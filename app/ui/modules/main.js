@@ -30,6 +30,7 @@ function palette(store, select) {
     const items = [
       ['新建会话', '命令', () => $('create').click()],
       ['查看产物与差异', '命令', () => $('diff-toggle').click()],
+      ['重新检测本机连接', '命令', () => $('detect').click()],
       ['刷新额度', '命令', () => $('refresh-quota').click()],
       ['切换至深色模式', '外观', () => applyTheme('dark')],
       ['切换至浅色模式', '外观', () => applyTheme('light')],
