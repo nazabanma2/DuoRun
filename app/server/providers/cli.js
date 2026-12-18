@@ -81,4 +81,29 @@ function parseLine(line) {
   try { return JSON.parse(line); } catch { throw Error('CLI 事件不完整'); }
 }
 function warning(onEvent, message) { onEvent({ type:'warning', message }); }
-module.exports = { createCli, catalogBuilder, parseLine, warning };
+// A CLI can split a field name, its value or a PEM block across several
+// callbacks. Hold the unfinished record until it can be redacted as a unit.
+function createDeltaStream(emit) {
+  let pending = '';
+  function flush() {
+    if (pending) emit(clean(pending));
+    pending = '';
+  }
+  function push(chunk) {
+    pending += chunk;
+    if (!/[A-Za-z0-9@:_=\x1b-]/.test(pending)) return flush();
+    if (!pending.includes('\n')) return;
+    let end = pending.lastIndexOf('\n') + 1;
+    const key = pending.lastIndexOf('-----BEGIN ');
+    if (key >= 0 && pending.indexOf('PRIVATE KEY-----',key) !== -1 &&
+        pending.indexOf('-----END ',key) === -1) end = Math.min(end,key);
+    const lines = pending.slice(0,end);
+    if (/[:=][ \t]*\r?\n$/.test(lines)) return;
+    if (lines) {
+      emit(clean(lines));
+      pending = pending.slice(end);
+    }
+  }
+  return {push,flush};
+}
+module.exports = { createDeltaStream, createCli, catalogBuilder, parseLine, warning };

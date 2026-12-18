@@ -1,7 +1,7 @@
 'use strict';
 const { clean } = require('../shared/redact');
 const { buildAgyArgs, buildSystemPrompt } = require('./permissions');
-const { createCli, catalogBuilder, parseLine, warning } = require('./cli');
+const { createDeltaStream, createCli, catalogBuilder, parseLine, warning } = require('./cli');
 // Only link rows when both the CLI slug and display name identify the same family and level.
 function families(items){
   const groups=new Map();
@@ -72,7 +72,10 @@ function createAgyProvider(deps = {}) {
     warnings.forEach(msg => warning(onEvent, msg));
     const stdin = JSON.stringify({ event:'user', message:{ content:buildSystemPrompt(req) } }) + '\n';
     let final, text = '', tool;
+    const answers = createDeltaStream(delta=>onEvent({ type:'text.delta',delta }));
+    const summaries = createDeltaStream(delta=>onEvent({ type:'thinking.delta',delta }));
     const commands = [];
+    let lastEdit = -1;
     function onLine(line) {
       const e = parseLine(line);
       if (!e.event) return;
@@ -88,6 +91,7 @@ function createAgyProvider(deps = {}) {
       if (!s) return;
       if (s.step_type === 'tool') {
         const name = clean(s.tool_name || s.tool_info?.name || 'tool');
+        if (/write|replace_file|sed_file|notebook_edit|delete_file/i.test(name)) lastEdit = commands.length;
         if (tool !== name) {
           if (tool) onEvent({ type:'tool.completed', name:tool });
           tool = name;
@@ -104,15 +108,18 @@ function createAgyProvider(deps = {}) {
       }
       if (s.step_type === 'agent_response' && s.text_delta) {
         text += s.text_delta;
-        onEvent({ type:'text.delta', delta:clean(s.text_delta) });
+        answers.push(s.text_delta);
       }
-      if (s.summary_delta) onEvent({ type:'thinking.delta', delta:clean(s.summary_delta) });
+      if (s.summary_delta) summaries.push(s.summary_delta);
     }
     await cli.run(await cli.bin(), args, { cwd:req.workDir, env:req.env, signal, stdin, onLine });
     if (tool) onEvent({ type:'tool.completed', name:tool });
+    summaries.flush();
+    answers.flush();
+    if (typeof (final?.response ?? text) !== 'string') throw Error('Antigravity 答复格式无效');
     text = clean(final?.response ?? text).trim();
     if (final?.status !== 'SUCCESS' || !text) throw Error(clean(final?.error || '未收到 Antigravity 的完整答复'));
-    return { text, threadId, commands, usage:final.usage || null, changedAfterTest:false, warnings };
+    return { text, threadId, commands, usage:final.usage || null, lastEdit, changedAfterTest:lastEdit === commands.length, warnings };
   }
   return { id:'agy', probe:cli.probe, listModels, getQuota, runTurn };
 }

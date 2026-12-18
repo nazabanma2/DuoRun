@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const { VERSION } = require('../shared/constants');
 const { clean } = require('../shared/redact');
 const { buildCodexArgs, buildSystemPrompt } = require('./permissions');
-const { createCli, catalogBuilder, parseLine, warning } = require('./cli');
+const { createDeltaStream, createCli, catalogBuilder, parseLine, warning } = require('./cli');
 const { callStdioJsonRpc } = require('./jsonrpc-client');
 function collectJsonl(dir,out=[]){
   if(!fs.existsSync(dir))return out;
@@ -109,6 +109,20 @@ function createCodexProvider(deps = {}) {
     const { args, warnings } = buildCodexArgs(req, caps);
     warnings.forEach(msg => warning(emit, msg));
     const messages = [], commands = [], pending = new Set(), chunks = new Map();
+    const streams = new Map();
+    function stream(key, raw, end, send) {
+      if (!streams.has(key)) streams.set(key,createDeltaStream(send));
+      const prior = chunks.get(key) || '';
+      if (raw && raw !== prior) {
+        streams.get(key).push(raw.startsWith(prior) ? raw.slice(prior.length) : raw);
+        chunks.set(key,raw);
+      }
+      if (end) {
+        streams.get(key).flush();
+        streams.delete(key);
+        chunks.delete(key);
+      }
+    }
     let done = false, started = false, failure, usage, lastEdit = -1;
     let threadId = req.threadId || null;
     function onLine(line) {
@@ -132,13 +146,10 @@ function createCodexProvider(deps = {}) {
       const command = clean(i.command);
       if (i.type === 'command_execution') {
         if (begin) emit({ type:'command.started', command });
-        const output = clean(i.aggregated_output);
-        const prev = chunks.get(key) || '';
-        if (output && output !== prev) {
-          emit({ type:'command.output', chunk:output.startsWith(prev) ? output.slice(prev.length) : output });
-          chunks.set(key,output);
-        }
+        const raw = String(i.aggregated_output ?? chunks.get(key) ?? '');
+        stream(key,raw,end,chunk=>emit({ type:'command.output',chunk }));
         if (end) {
+          const output = clean(raw);
           const entry = { command, code:Number.isInteger(i.exit_code) ? i.exit_code : null, tail:output,
             invalid:command !== i.command || !!(i.status && i.status !== 'completed') };
           commands.push(entry);
@@ -146,13 +157,9 @@ function createCodexProvider(deps = {}) {
         }
       } else if (i.type === 'agent_message' || i.type === 'reasoning') {
         const answer = i.type === 'agent_message';
-        const content = clean(answer ? i.text : i.summary ?? i.text);
-        const prev = chunks.get(key) || '';
-        if (content && content !== prev) {
-          emit({ type:answer ? 'text.delta' : 'thinking.delta', delta:content.startsWith(prev) ? content.slice(prev.length) : content });
-          chunks.set(key,content);
-        }
-        if (answer && end && content.trim()) messages.push(content);
+        const raw = String((answer ? i.text : i.summary ?? i.text) ?? chunks.get(key) ?? '');
+        stream(key,raw,end,delta=>emit({ type:answer ? 'text.delta' : 'thinking.delta',delta }));
+        if (answer && end && raw.trim()) messages.push(clean(raw));
       } else {
         if (i.type === 'file_change') lastEdit = commands.length;
         if (begin || end) emit({ type:begin ? 'tool.started' : 'tool.completed', name:clean(i.tool || i.type) });

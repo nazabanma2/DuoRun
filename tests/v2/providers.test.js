@@ -64,3 +64,20 @@ test('missing resume retries exactly once with handoff, without repeating execut
   assert.equal(calls,2);
   assert.equal(result.warnings.length,1);
 });
+
+test('secrets split between CLI deltas never enter the persisted event stream',async()=>{
+  const agy=createAgyProvider({
+    resolveBin:()=>['fake'],
+    runProcess:async(bin,args,{onLine})=>{
+      for(const text_delta of ['你好\n','pass','word = ','FAKE_PRIVATE','\n普通文字\n','-----BEGIN PRIVATE KEY-----\n','FAKE_PEM\n','-----END PRIVATE KEY-----\n']) {
+        onLine(JSON.stringify({event:'step_update',step_update:{step_type:'agent_response',text_delta}}));
+      }
+      onLine(JSON.stringify({event:'result',result:{status:'SUCCESS'}}));
+    }
+  });
+  const sent=[];
+  const result=await agy.runTurn({mode:'research',workDir:process.cwd(),prompt:'x'},e=>sent.push(e));
+  assert.doesNotMatch(JSON.stringify(sent),/FAKE_/);
+  assert.doesNotMatch(result.text,/FAKE_/);
+  assert.match(sent.map(e=>e.delta).join(''),/普通文字/);
+});
