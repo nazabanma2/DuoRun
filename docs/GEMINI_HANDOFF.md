@@ -18,6 +18,7 @@
 - 流式输出按记录脱敏后再写入事件。前端令牌只取地址片段并立即清除，用请求头访问接口。不要把真实 URL、附件、密钥、个人目录、运行数据或截图加入仓库。
 - 前端模块目录的 package.json 只声明 ES 模块类型，便于 Node 直接测试，无第三方包和构建步骤。保留 [BoardUI 归属](BOARDUI.md)、原始图标和光桥。
 - Antigravity 在 [model-menu.js](../app/ui/modules/model-menu.js) 按模型合并思考档位。[composer.js](../app/ui/modules/composer.js) 单聊和接力共用同一份映射。型号已包含档位时只传目录中的原始 ID，避免重复传 `--effort`。原生 `efforts` 仍独立传递。没有基础型号时必须选档，刷新后缺失的型号或档位需重选。回归见 [ui-models.test.js](../tests/v2/ui-models.test.js)。
+- 全站 `<select>` 已通过 [select-menu.js](../app/ui/modules/select-menu.js) 升级为 `document.body` 视口碰撞感知 Portal 玻璃菜单，消除原生弹窗遮挡输入区与设置面板裁切问题；聊天时间线内嵌失败/停止状态面板、骨架等待态、结构化协作过程手风琴、增强安全 Markdown、浮动回到底部按钮与集成式开关胶囊，并统一了 Windows 兼容的 Spring 动效曲线与 z-index 层级。
 
 ## 验收
 

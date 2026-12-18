@@ -12,6 +12,11 @@ test('markdown parser treats HTML/script tags as literal text and parses fenced 
   assert.equal(blocks[1].text, '<script>alert(1)</script>');
   assert.equal(blocks[2].type, 'code');
   assert.equal(blocks[2].lang, 'js');
+  const extended = parseMarkdownBlocks('> 引用一行\n> 第二行\n---\n正常段落');
+  assert.equal(extended[0].type, 'quote');
+  assert.equal(extended[0].text, '引用一行\n第二行');
+  assert.equal(extended[1].type, 'hr');
+  assert.equal(extended[2].type, 'paragraph');
 });
 
 test('parseUnifiedDiff computes exact old/new line numbers for hunks, additions, and deletions', async () => {

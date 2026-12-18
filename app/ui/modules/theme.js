@@ -18,8 +18,7 @@ function applyTheme(mode,ev){
       if(btn.dataset)btn.dataset.selected=String(active);
     }
   };
-  const reduced=!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-  if(ev&&typeof document.startViewTransition==='function'&&!reduced){
+  if(ev&&typeof document.startViewTransition==='function'){
     const x=ev.clientX??(globalThis.innerWidth||0)/2,y=ev.clientY??0;
     const r=Math.hypot(Math.max(x,(globalThis.innerWidth||0)-x),Math.max(y,(globalThis.innerHeight||0)-y));
     const vt=document.startViewTransition(commit);

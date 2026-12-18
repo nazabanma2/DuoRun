@@ -26,4 +26,13 @@ test('v2 UI preserves DuoRun logo, BoardUI themes, v1.5.20 liquid silk conduit, 
   assert.match(connCss, /@keyframes relayTravel/);
   assert.match(connCss, /@keyframes silkInner/);
   assert.doesNotMatch(connCss, /@media\(prefers-reduced-motion:reduce\)[\s\S]*\.seam-stream[\s\S]*animation:\s*none/);
+
+  // Ensure custom portal select menu and polished chat/composer hooks stay intact
+  const selectMenu = fs.readFileSync(path.resolve('app/ui/modules/select-menu.js'), 'utf8');
+  const chatView = fs.readFileSync(path.resolve('app/ui/modules/chat-view.js'), 'utf8');
+  assert.match(selectMenu, /ui-menu-portal/);
+  assert.match(selectMenu, /role', 'listbox'/);
+  assert.match(chatView, /buildErrorPanel/);
+  assert.match(html, /id="scroll-bottom"/);
+  assert.match(html, /id="scrim"/);
 });

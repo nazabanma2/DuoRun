@@ -24,11 +24,12 @@
 </div></header>
 
 <main id="workbench">
+  <div id="scrim" class="drawer-scrim" aria-hidden="true"></div>
   <aside class="sidebar glass" id="sidebar" aria-label="会话导航">
     <button class="primary" id="create"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建会话<kbd>Ctrl N</kbd></button>
     <div class="nav-label">会话列表<span id="session-count"></span></div>
     <nav id="sessions" aria-label="全部会话"></nav>
-    <details id="legacy-history"><summary><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></svg>旧版历史 <small>v1 只读</small></summary><div id="legacy-list"></div></details>
+    <details id="legacy-history"><summary><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></svg>旧版历史<small>v1 只读</small><svg class="glyph chev" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></summary><div id="legacy-list"></div></details>
     <div class="connections" id="connections">
       <div class="nav-label">本机连接<span id="connection-stage" role="status" aria-atomic="true"></span></div>
       <div class="conn-dock">
@@ -91,72 +92,88 @@
         <button id="diff-toggle" aria-expanded="false" aria-controls="diff-drawer" disabled><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M12 3v18M5.5 12h4M7.5 10v4M15 12h4"/></svg>产物与差异<span id="diff-count"></span></button>
       </div>
     </header>
-    <div id="conversation">
-      <div id="welcome">
-        <div class="pair" aria-hidden="true">
-          <span class="brand-tile" data-brand="agy"></span>
-          <svg viewBox="0 0 108 50" fill="none"><defs><linearGradient id="arc"><stop stop-color="#29bfba"/><stop offset=".5" stop-color="#489aff"/><stop offset="1" stop-color="#997af7"/></linearGradient></defs>
-            <g stroke="url(#arc)" stroke-linecap="round">
-              <path d="M0 25 C40 -20 68 70 108 25 M0 25 C40 70 68 -20 108 25" opacity=".4"/>
-              <path d="M0 25 Q27 1 54 25 T108 25 M0 25 Q27 49 54 25 T108 25" stroke-width="1.6"/>
-              <path d="M0 25H108" stroke-dasharray="2 6"/>
-            </g>
-            <path fill="#528fff" d="M54 14Q55 24 65 25Q55 26 54 36Q53 26 43 25Q53 24 54 14"/>
-          </svg>
-          <span class="brand-tile" data-brand="codex"></span>
+    <div class="conversation-wrap">
+      <div id="conversation">
+        <div id="welcome">
+          <div class="pair" aria-hidden="true">
+            <span class="brand-tile" data-brand="agy"></span>
+            <svg viewBox="0 0 108 50" fill="none"><defs><linearGradient id="arc"><stop stop-color="#29bfba"/><stop offset=".5" stop-color="#489aff"/><stop offset="1" stop-color="#997af7"/></linearGradient></defs>
+              <g stroke="url(#arc)" stroke-linecap="round">
+                <path d="M0 25 C40 -20 68 70 108 25 M0 25 C40 70 68 -20 108 25" opacity=".36"/>
+                <path d="M0 25 Q27 1 54 25 T108 25 M0 25 Q27 49 54 25 T108 25" stroke-width="1.6"/>
+                <path class="arc-dash" d="M0 25H108" stroke-width="1.4"/>
+              </g>
+              <path class="arc-spark" fill="#528fff" d="M54 14Q55 24 65 25Q55 26 54 36Q53 26 43 25Q53 24 54 14"/>
+            </svg>
+            <span class="brand-tile" data-brand="codex"></span>
+          </div>
+          <h2>今天想一起做什么？</h2>
+          <p id="welcome-hint">直接提问，或选择本机项目开始协作</p>
+          <div class="suggestions">
+            <button data-preset="research"><span class="sug-head"><span class="sug-icon"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 16l5 5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0"/></svg></span>分析项目</span><span class="sug-desc">只读梳理目录结构、关键流程与潜在痛点</span></button>
+            <button data-preset="dev"><span class="sug-head"><span class="sug-icon"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-4-13-2 16"/></svg></span>实现需求</span><span class="sug-desc">在独立工作区修改代码、运行验证并预览差异</span></button>
+            <button data-preset="relay"><span class="sug-head"><span class="sug-icon"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18l-5-5M21 16H3l5 5"/></svg></span>双核接力</span><span class="sug-desc">规划确认后自动实施与交叉审查，按需返修</span></button>
+          </div>
         </div>
-        <h2>今天想一起做什么？</h2>
-        <p id="welcome-hint">直接提问，或选择本机项目开始协作</p>
-        <div class="suggestions">
-          <button data-preset="research"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 16l5 5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0"/></svg>分析项目</button>
-          <button data-preset="dev"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-4-13-2 16"/></svg>实现需求</button>
-          <button data-preset="relay"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18l-5-5M21 16H3l5 5"/></svg>双核接力</button>
-        </div>
+        <div id="chat-timeline" role="log" aria-label="协作记录" aria-live="polite"></div>
+        <div id="gate"></div>
       </div>
-      <div id="chat-timeline" role="log" aria-label="协作记录" aria-live="polite"></div>
-      <div id="gate"></div>
+      <button type="button" id="scroll-bottom" aria-label="滚动到底部"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>回到底部</span></button>
     </div>
     <div class="compose-area">
       <div id="advice" role="status" hidden></div>
+      <div class="popover glass" id="settings" hidden>
+        <div class="settings-head">
+          <div class="settings-title"><strong>模型与思考程度</strong><small>切换后立即作用于下一次发送</small></div>
+          <button type="button" id="model-refresh"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg><span>刷新模型</span></button>
+        </div>
+        <div id="model-list"></div>
+        <fieldset id="relay-controls" hidden>
+          <legend>双核接力配置</legend>
+          <div class="relay-grid">
+            <label><span>规划与审查</span><select id="planner" aria-label="规划与审查助手"><option value="agy">Antigravity</option><option value="codex">Codex</option></select></label>
+            <label><span>返修上限</span><input type="number" min="0" max="5" id="rounds" value="2" aria-label="返修上限"></label>
+            <label><span>验收策略</span><select id="verify" aria-label="验收策略"><option value="none">无门禁</option><option value="auto-test">自动测试</option><option value="manual">人工确认</option></select></label>
+          </div>
+          <small>另一位助手负责实施。方案默认等待你的批准后再执行。</small>
+        </fieldset>
+      </div>
       <form id="composer">
         <div id="chips"></div>
         <textarea id="composer-input" maxlength="50000" rows="2" aria-label="消息" placeholder="输入问题、需求，或粘贴一张报错截图…"></textarea>
         <div class="toolbar">
-          <button type="button" id="attach" title="添加附件，单个不超过 5 MB" aria-label="添加附件"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11 11 20a5.65 5.65 0 0 1-8-8l10-10a4.24 4.24 0 0 1 6 6L9 18a2.83 2.83 0 0 1-4-4l9-9"/></svg></button>
-          <input id="upload" type="file" multiple hidden>
-          <label class="agent-select"><span id="agent-icon"></span><select id="agent" aria-label="助手"><option value="agy">Antigravity</option><option value="codex">Codex</option><option value="relay">双核接力</option></select></label>
-          <select id="mode" aria-label="权限模式"><option value="research">只读调研</option><option value="dev">开发执行</option><option value="review">独立审查</option></select>
-          <button type="button" id="settings-toggle" title="模型、思考程度与接力设置" aria-label="模型和接力设置" aria-expanded="false"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h5m4 0h7M9 5v4h4V5zM4 17h9m4 0h3M13 15v4h4v-4z"/></svg><span>设置</span></button>
-          <button id="send" class="primary" type="submit"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg>发送</button>
-          <button type="button" id="stop" class="danger" hidden>停止</button>
+          <div class="toolbar-left">
+            <button type="button" id="attach" class="icon-btn" title="添加附件，单个不超过 5 MB" aria-label="添加附件"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11 11 20a5.65 5.65 0 0 1-8-8l10-10a4.24 4.24 0 0 1 6 6L9 18a2.83 2.83 0 0 1-4-4l9-9"/></svg></button>
+            <input id="upload" type="file" multiple hidden>
+            <select id="agent" aria-label="助手"><option value="agy">Antigravity</option><option value="codex">Codex</option><option value="relay">双核接力</option></select>
+            <select id="mode" aria-label="权限模式"><option value="research">只读调研</option><option value="dev">开发执行</option><option value="review">独立审查</option></select>
+            <button type="button" id="settings-toggle" title="模型、思考程度与接力设置" aria-label="模型和接力设置" aria-expanded="false"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h5m4 0h7M9 5v4h4V5zM4 17h9m4 0h3M13 15v4h4v-4z"/></svg><span id="settings-label">模型</span></button>
+          </div>
+          <div class="toolbar-right">
+            <button id="send" class="primary" type="submit"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span>发送</span></button>
+            <button type="button" id="stop" class="danger" hidden><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg><span>停止</span></button>
+          </div>
         </div>
-        <div class="popover glass" id="settings" hidden>
-          <div class="row"><strong>模型与思考程度</strong><button type="button" id="model-refresh">刷新模型</button></div>
-          <div id="model-list"></div>
-          <fieldset id="relay-controls" hidden>
-            <legend>双核接力</legend>
-            <label>规划与审查<select id="planner"><option value="agy">Antigravity</option><option value="codex">Codex</option></select></label>
-            <label>返修上限<input type="number" min="0" max="5" id="rounds" value="2"></label>
-            <label>验收策略<select id="verify"><option value="none">无门禁</option><option value="auto-test">自动测试</option><option value="manual">人工确认</option></select></label>
-            <small>另一位助手负责实施。方案默认等待你的批准。</small>
-          </fieldset>
+        <div class="compose-foot">
+          <div class="foot-controls">
+            <button type="button" id="choose-project" class="foot-chip"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18V5h7l2 3h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/></svg><span>选择项目</span></button>
+            <label class="toggle-chip" title="允许助手访问本机 MCP 工具"><input type="checkbox" id="mcp"><span class="chip-dot" aria-hidden="true"></span><span>MCP 工具</span></label>
+            <label class="toggle-chip" title="允许开发模式安装项目依赖"><input type="checkbox" id="install"><span class="chip-dot" aria-hidden="true"></span><span>允许安装依赖</span></label>
+          </div>
+          <small id="count">Ctrl + Enter 发送</small>
         </div>
       </form>
-      <div class="compose-foot">
-        <button id="choose-project"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18V5h7l2 3h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/></svg>选择项目</button>
-        <label><input type="checkbox" id="mcp">MCP</label>
-        <label><input type="checkbox" id="install">允许安装依赖</label>
-        <small id="count">Ctrl + Enter 发送</small>
-      </div>
     </div>
   </section>
   <aside class="diff-drawer glass" id="diff-drawer" hidden>
-    <div class="row"><h2>产物与差异</h2><button id="diff-refresh" aria-label="刷新差异"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg></button><button id="diff-close" aria-label="关闭差异"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-    <label><input type="checkbox" id="diff-all">全选可回写文件</label>
+    <div class="diff-drawer-head"><h2>产物与差异</h2><button id="diff-refresh" aria-label="刷新差异" title="刷新差异"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg></button><button id="diff-close" aria-label="关闭差异" title="关闭"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+    <label class="diff-select-all"><input type="checkbox" id="diff-all">全选可回写文件</label>
     <div id="diff-files"></div>
     <small id="diff-note"></small>
-    <button id="apply" class="primary" disabled>应用选中文件回原项目</button>
-    <button id="rollback" disabled>撤销上次安全回写</button>
+    <div class="diff-actions">
+      <button id="apply" class="primary" disabled>应用选中文件回原项目</button>
+      <button id="rollback" disabled>撤销上次安全回写</button>
+    </div>
   </aside>
 </main>
 <dialog id="new-session">
@@ -166,18 +183,20 @@
     <label>本机项目</label>
     <div class="row"><input id="source" aria-label="项目路径" placeholder="留空创建空白工作区"><button type="button" id="pick">浏览…</button></div>
     <small>请选择可信项目。Git 仓库从 HEAD 创建独立工作树，其他目录创建过滤后的副本。回写须单独确认。</small>
-    <label><input type="checkbox" id="bring-dirty">带入 Git 项目尚未提交的改动</label>
+    <label class="toggle-inline"><input type="checkbox" id="bring-dirty">带入 Git 项目尚未提交的改动</label>
     <div class="row end"><button type="button" data-close>取消</button><button class="primary" id="create-confirm">创建会话</button></div>
   </form>
 </dialog>
 <dialog id="delete-dialog">
-  <form id="delete-form"><h2>删除会话</h2><p id="delete-summary"></p>
-    <label><input name="cleanup" type="radio" value="keep" checked>仅删记录，保留工作区和分支</label>
-    <label><input name="cleanup" type="radio" value="delete">同时永久删除独立工作区和对应分支</label>
+  <form id="delete-form">
+    <div class="row"><h2>删除会话</h2><button type="button" data-close aria-label="关闭"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+    <p id="delete-summary"></p>
+    <label class="radio-card"><input name="cleanup" type="radio" value="keep" checked><span class="radio-copy"><strong>仅删除会话记录</strong><span>保留独立工作区和 Git 分支，方便继续核对</span></span></label>
+    <label class="radio-card danger-card"><input name="cleanup" type="radio" value="delete"><span class="radio-copy"><strong>同时永久删除工作区和分支</strong><span>未回写到原项目的修改将彻底丢失</span></span></label>
     <small>两种方式都会移除本会话的附件、事件和回写备份，无法再撤销回写。不会删除原项目。</small>
     <div class="row end"><button type="button" data-close>取消</button><button class="danger" id="delete-confirm">删除会话</button></div>
   </form>
 </dialog>
-<dialog id="palette"><input id="search" placeholder="搜索会话或命令" aria-label="搜索会话或命令"><div id="commands"></div></dialog>
+<dialog id="palette"><div class="palette-head"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg><input id="search" placeholder="搜索会话或命令…" aria-label="搜索会话或命令"><kbd>Esc</kbd></div><div id="commands"></div></dialog>
 <div id="toast" role="status" hidden></div>
 </body></html>

@@ -1,195 +1,243 @@
-const $ = id=>document.getElementById(id);
-function setQuotaMeter(txtEl,fillEl,pct,label){
-  const hasNum=typeof pct==='number'&&Number.isFinite(pct);
-  const v=hasNum?Math.max(0,Math.min(100,pct)):0;
-  const tone=hasNum?(v<=10?' low':v<=30?' warn':''):' muted';
-  if(txtEl){
-    txtEl.textContent=label;
-    txtEl.className='quota-val'+tone;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+
+function trashIcon() {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13', 'M10 11v5', 'M14 11v5']) {
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    svg.append(p);
   }
-  if(fillEl){
-    fillEl.style.width=v+'%';
-    fillEl.className='quota-fill'+(hasNum?(v<=10?' low':v<=30?' warn':''):'');
-  }
-}
-function renderQuotaBar(prefix,pct,label){
-  const grid=$(prefix+'-quota-grid'),lbl=$(prefix+'-quota-label');
-  if(grid?.dataset)grid.dataset.single='true';
-  if(lbl)lbl.textContent='额度';
-  setQuotaMeter($(prefix+'-quota'),$(prefix+'-quota-fill'),pct,label);
-}
-function renderQuotaDual(prefix,fiveHour,weekly,fallback,resets={}){
-  const has5=typeof fiveHour==='number'&&Number.isFinite(fiveHour);
-  const hasW=typeof weekly==='number'&&Number.isFinite(weekly);
-  if(!has5&&!hasW){renderQuotaBar(prefix,null,fallback);return}
-  const grid=$(prefix+'-quota-grid'),lbl=$(prefix+'-quota-label');
-  if(grid?.dataset)grid.dataset.single='false';
-  if(lbl)lbl.textContent='5h';
-  setQuotaMeter($(prefix+'-quota'),$(prefix+'-quota-fill'),has5?fiveHour:null,has5?`${fiveHour}%`:'--');
-  setQuotaMeter($(prefix+'-quota-week'),$(prefix+'-quota-week-fill'),hasW?weekly:null,hasW?`${weekly}%`:'--');
-  const c5=$(prefix+'-quota-5h-cell'),cW=$(prefix+'-quota-week-cell');
-  if(c5)c5.title=has5?`5 小时额度剩余 ${fiveHour}%${resets.fiveHour?` · 重置：${resets.fiveHour}`:''}`:'5 小时额度暂无数据';
-  if(cW)cW.title=hasW?`每周额度剩余 ${weekly}%${resets.weekly?` · 重置：${resets.weekly}`:''}`:'每周额度暂无数据';
+  return svg;
 }
 
-export function mountSidebar({store,api,select,notice,createSession}) {
+function syncScrim() {
+  const scrim = $('scrim');
+  if (!scrim) return;
+  const sidebarOpen = $('sidebar')?.classList.contains('open');
+  const diffOpen = !$('diff-drawer')?.hidden && window.innerWidth <= 1180;
+  scrim.classList.toggle('is-active', !!(sidebarOpen || diffOpen));
+}
+
+function setQuotaMeter(txtEl, fillEl, pct, label) {
+  const hasNum = typeof pct === 'number' && Number.isFinite(pct);
+  const v = hasNum ? Math.max(0, Math.min(100, pct)) : 0;
+  const tone = hasNum ? (v <= 10 ? ' low' : v <= 30 ? ' warn' : '') : ' muted';
+  if (txtEl) {
+    txtEl.textContent = label;
+    txtEl.className = 'quota-val' + tone;
+  }
+  if (fillEl) {
+    fillEl.style.width = v + '%';
+    fillEl.className = 'quota-fill' + (hasNum ? (v <= 10 ? ' low' : v <= 30 ? ' warn' : '') : '');
+  }
+}
+
+function renderQuotaBar(prefix, pct, label) {
+  const grid = $(prefix + '-quota-grid'), lbl = $(prefix + '-quota-label');
+  if (grid?.dataset) grid.dataset.single = 'true';
+  if (lbl) lbl.textContent = '额度';
+  setQuotaMeter($(prefix + '-quota'), $(prefix + '-quota-fill'), pct, label);
+}
+
+function renderQuotaDual(prefix, fiveHour, weekly, fallback, resets = {}) {
+  const has5 = typeof fiveHour === 'number' && Number.isFinite(fiveHour);
+  const hasW = typeof weekly === 'number' && Number.isFinite(weekly);
+  if (!has5 && !hasW) { renderQuotaBar(prefix, null, fallback); return; }
+  const grid = $(prefix + '-quota-grid'), lbl = $(prefix + '-quota-label');
+  if (grid?.dataset) grid.dataset.single = 'false';
+  if (lbl) lbl.textContent = '5h';
+  setQuotaMeter($(prefix + '-quota'), $(prefix + '-quota-fill'), has5 ? fiveHour : null, has5 ? `${fiveHour}%` : '--');
+  setQuotaMeter($(prefix + '-quota-week'), $(prefix + '-quota-week-fill'), hasW ? weekly : null, hasW ? `${weekly}%` : '--');
+  const c5 = $(prefix + '-quota-5h-cell'), cW = $(prefix + '-quota-week-cell');
+  if (c5) c5.title = has5 ? `5 小时额度剩余 ${fiveHour}%${resets.fiveHour ? ` · 重置：${resets.fiveHour}` : ''}` : '5 小时额度暂无数据';
+  if (cW) cW.title = hasW ? `每周额度剩余 ${weekly}%${resets.weekly ? ` · 重置：${resets.weekly}` : ''}` : '每周额度暂无数据';
+}
+
+export function mountSidebar({ store, api, select, notice, createSession }) {
   const sidebar = $('sidebar'), dialog = $('new-session');
-  $('nav-toggle').onclick = ()=>sidebar.classList.toggle('open');
-  document.addEventListener('pointerdown',e=>{
-    if (!sidebar.contains(e.target) && !e.target.closest('#nav-toggle')) sidebar.classList.remove('open');
+  $('nav-toggle').onclick = () => {
+    sidebar.classList.toggle('open');
+    syncScrim();
+  };
+  document.addEventListener('pointerdown', e => {
+    if (!sidebar.classList.contains('open')) return;
+    if (!sidebar.contains(e.target) && !e.target.closest('#nav-toggle')) {
+      sidebar.classList.remove('open');
+      syncScrim();
+    }
   });
-  $('create').onclick = ()=>{
+  $('create').onclick = () => {
     $('new-form').reset();
     dialog.showModal();
   };
-  $('choose-project').onclick = ()=>$('create').click();
-  $('pick').onclick = async ()=>{
+  $('choose-project').onclick = () => $('create').click();
+  $('pick').onclick = async () => {
     try {
-      const {path} = await api.post('/api/pick',{initial:$('source').value});
-      if (path) $('source').value=path;
+      const { path } = await api.post('/api/pick', { initial: $('source').value });
+      if (path) $('source').value = path;
     } catch (e) { notice(e.message); }
   };
-  $('new-form').onsubmit = async e=>{
+  $('new-form').onsubmit = async e => {
     e.preventDefault();
-    const sourceDir = $('source').value.trim().replace(/^["']|["']$/g,'');
+    const sourceDir = $('source').value.trim().replace(/^["']|["']$/g, '');
     const title = $('title').value.trim() || sourceDir.split(/[\\/]/).filter(Boolean).at(-1);
     $('create-confirm').disabled = true;
     try {
-      const id = await createSession({title,sourceDir,bringDirty:$('bring-dirty').checked});
+      const id = await createSession({ title, sourceDir, bringDirty: $('bring-dirty').checked });
       dialog.close();
       await select(id);
       $('composer-input').focus();
     } catch (err) { notice(err.message); }
-    finally { $('create-confirm').disabled=false; }
+    finally { $('create-confirm').disabled = false; }
   };
+
   const deletion = $('delete-dialog');
   let target;
   async function chooseDelete(item) {
     try {
-      const diff = await api.get('/api/sessions/'+item.id+'/diff');
+      const diff = await api.get('/api/sessions/' + item.id + '/diff');
       target = item.id;
       $('delete-form').reset();
-      $('delete-summary').textContent = '「'+item.title+'」工作区有 '+diff.summary.total+' 个变更文件。';
+      $('delete-summary').textContent = '「' + item.title + '」工作区有 ' + diff.summary.total + ' 个变更文件。';
       deletion.showModal();
     } catch (err) { notice(err.message); }
   }
-  $('delete-form').onsubmit = async e=>{
+  $('delete-form').onsubmit = async e => {
     e.preventDefault();
     const mode = new FormData(e.target).get('cleanup');
     if (mode === 'delete' && !confirm('确定永久清理这个会话的独立工作区和分支？尚未回写的修改将丢失。')) return;
     $('delete-confirm').disabled = true;
     try {
-      await api.del('/api/sessions/'+target,{cleanupWorkspace:mode,confirm:true});
+      await api.del('/api/sessions/' + target, { cleanupWorkspace: mode, confirm: true });
       deletion.close();
-      store.applyStreamEvent(target,{type:'session.deleted'});
+      store.applyStreamEvent(target, { type: 'session.deleted' });
       if (!store.getState().activeSessionId) await select(store.getState().sessions[0]?.id || null);
     } catch (err) { notice(err.message); }
-    finally { $('delete-confirm').disabled=false; }
+    finally { $('delete-confirm').disabled = false; }
   };
 
   function renderList(s) {
     $('session-count').textContent = s.sessions.length;
-    const rows = s.sessions.map(item=>{
+    const rows = s.sessions.map(item => {
       const row = document.createElement('div'), btn = document.createElement('button');
       const current = item.id === s.activeSessionId;
-      row.className='session-row '+item.status+(current ? ' active':'');
-      btn.className='session';
-      btn.title=item.title;
-      if (current) btn.setAttribute('aria-current','true');
+      row.className = 'session-row ' + item.status + (current ? ' active' : '');
+      btn.type = 'button';
+      btn.className = 'session';
+      btn.title = item.title;
+      if (current) btn.setAttribute('aria-current', 'true');
       if (item.status !== 'idle' || s.unread.has(item.id)) {
         const dot = document.createElement('i');
-        dot.className='dot';
+        dot.className = 'dot';
         btn.append(dot);
       }
       const title = document.createElement('span');
-      title.textContent=item.title;
+      title.textContent = item.title;
       const label = document.createElement('small');
-      label.textContent=item.status === 'running' ? '运行中':item.pendingGate ? '待确认':s.unread.has(item.id) ? '未读':'';
-      btn.append(title,label);
-      btn.onclick=()=>select(item.id).catch(e=>notice(e.message));
+      label.textContent = item.status === 'running' ? '运行中' : item.pendingGate ? '待确认' : s.unread.has(item.id) ? '未读' : '';
+      btn.append(title, label);
+      btn.onclick = () => select(item.id).catch(e => notice(e.message));
+
       const more = document.createElement('button');
-      more.textContent='⋯';
-      more.className='more';
-      more.title='删除会话';
-      more.setAttribute('aria-label','删除会话 '+item.title);
-      more.disabled=item.status==='running';
-      more.onclick=()=>chooseDelete(item);
-      row.append(btn,more);
+      more.type = 'button';
+      more.className = 'more';
+      more.title = '删除会话';
+      more.setAttribute('aria-label', '删除会话 ' + item.title);
+      more.disabled = item.status === 'running';
+      more.append(trashIcon());
+      more.onclick = () => chooseDelete(item);
+      row.append(btn, more);
       return row;
     });
     if (!rows.length) {
       const empty = document.createElement('small');
-      empty.textContent='发送消息后，会话会保存在这里';
+      empty.textContent = '发送消息后，会话会保存在这里';
       rows.push(empty);
     }
     $('sessions').replaceChildren(...rows);
   }
 
-  async function providers(refresh=false) {
-    $('detect').disabled=true;
+  async function providers(refresh = false) {
+    $('detect').disabled = true;
     try {
-      const info = refresh ? await api.post('/api/providers/detect'):await api.get('/api/providers');
+      const info = refresh ? await api.post('/api/providers/detect') : await api.get('/api/providers');
       store.setProviders(info);
-      $('environment').textContent=info.offline ? '离线模拟':'本机已连接';
-      $('environment').classList.toggle('offline',info.offline);
-      for (const id of ['agy','codex']) {
+      $('environment').textContent = info.offline ? '离线模拟' : '本机已连接';
+      $('environment').classList.toggle('offline', info.offline);
+      for (const id of ['agy', 'codex']) {
         const tool = info.tools[id];
         const ok = tool.ok && tool.auth !== 'no';
-        $(id+'-dot').className='status-dot '+(ok?'ok':'warn');
-        $(id).className=ok?'status-ok':'status-warn';
-        $(id).textContent=tool.text;
-        $(id).title=[tool.text,...(tool.capabilities?.reasons || [])].join('\n');
+        $(id + '-dot').className = 'status-dot ' + (ok ? 'ok' : 'warn');
+        $(id).className = ok ? 'status-ok' : 'status-warn';
+        $(id).textContent = tool.text;
+        $(id).title = [tool.text, ...(tool.capabilities?.reasons || [])].join('\n');
       }
     } catch (e) { notice(e.message); }
-    finally { $('detect').disabled=false; }
+    finally { $('detect').disabled = false; }
   }
-  async function quota(refresh=false) {
+
+  async function quota(refresh = false) {
     const btn = $('refresh-quota');
-    btn.disabled=true;
-    btn.textContent='刷新中…';
+    btn.disabled = true;
+    btn.textContent = '刷新中…';
     try {
-      const q = await api.post('/api/quota',{refresh});
+      const q = await api.post('/api/quota', { refresh });
       store.setQuota(q);
       const a = q.agy?.gemini, c = q.codex;
-      renderQuotaDual('agy',a?.fiveHourRemaining,a?.weeklyRemaining,q.agy?.mock ? '模拟模式':'暂无数据',
-        {fiveHour:a?.fiveHourResetsAt,weekly:a?.weeklyResetsAt});
-      renderQuotaDual('codex',c?.remainingPercent,c?.secondaryRemainingPercent,c?.mock ? '模拟模式':'暂无采样',
-        {fiveHour:c?.resetsAt,weekly:c?.secondaryResetsAt});
+      renderQuotaDual('agy', a?.fiveHourRemaining, a?.weeklyRemaining, q.agy?.mock ? '模拟模式' : '暂无数据',
+        { fiveHour: a?.fiveHourResetsAt, weekly: a?.weeklyResetsAt });
+      renderQuotaDual('codex', c?.remainingPercent, c?.secondaryRemainingPercent, c?.mock ? '模拟模式' : '暂无采样',
+        { fiveHour: c?.resetsAt, weekly: c?.secondaryResetsAt });
     } catch (e) { notice(e.message); }
-    finally { btn.disabled=false; btn.textContent='刷新额度'; }
+    finally { btn.disabled = false; btn.textContent = '刷新额度'; }
   }
-  $('detect').onclick=()=>providers(true);
-  $('refresh-quota').onclick=()=>quota(true);
-  $('legacy-history').ontoggle=async e=>{
+
+  $('detect').onclick = () => providers(true);
+  $('refresh-quota').onclick = () => quota(true);
+  $('legacy-history').ontoggle = async e => {
     if (!e.target.open) return;
     const container = $('legacy-list');
     try {
-      const {items} = await api.get('/api/legacy');
-      container.textContent=items.length ? '' : '暂无旧版记录';
+      const { items } = await api.get('/api/legacy');
+      container.replaceChildren();
+      if (!items.length) {
+        container.textContent = '暂无旧版记录';
+        return;
+      }
       for (const item of items) {
         const row = document.createElement('section');
-        row.textContent=(item.archived?'已归档 · ':'')+item.title+' · '+item.phase;
+        const head = document.createElement('div');
+        head.className = 'legacy-title';
+        head.textContent = (item.archived ? '已归档 · ' : '') + item.title + ' · ' + item.phase;
+        row.append(head);
         if (item.projectDir) {
           const actions = document.createElement('div');
-          for (const [kind,label] of [['dir','文件夹'],['agy','Antigravity'],['codex','Codex']]) {
+          actions.className = 'legacy-actions';
+          for (const [kind, label] of [['dir', '文件夹'], ['agy', 'Antigravity'], ['codex', 'Codex']]) {
             const btn = document.createElement('button');
-            btn.textContent=label;
-            btn.onclick=()=>api.post('/api/legacy/open',{id:item.id,kind}).catch(e=>notice(e.message));
+            btn.type = 'button';
+            btn.textContent = label;
+            btn.onclick = () => api.post('/api/legacy/open', { id: item.id, kind }).catch(err => notice(err.message));
             actions.append(btn);
           }
           row.append(actions);
         }
         container.append(row);
       }
-    } catch (err) { container.textContent=err.message; }
+    } catch (err) { container.textContent = err.message; }
   };
-  store.subscribe((s,type)=>{
-    if (!['sessions','select','detail','deleted','session.updated','turn.started','turn.completed',
-      'plan.awaiting_approval','relay.awaiting_decision'].includes(type)) return;
+
+  store.subscribe((s, type) => {
+    if (!['sessions', 'select', 'detail', 'deleted', 'session.updated', 'turn.started', 'turn.completed',
+      'plan.awaiting_approval', 'relay.awaiting_decision'].includes(type)) return;
     renderList(s);
-    $('connections').dataset.agent=s.conduit.agent;
-    $('connections').dataset.direction=s.conduit.direction;
-    $('connection-stage').textContent=s.conduit.label;
+    $('connections').dataset.agent = s.conduit.agent;
+    $('connections').dataset.direction = s.conduit.direction;
+    $('connection-stage').textContent = s.conduit.label;
   });
-  return {providers,quota};
+
+  return { providers, quota };
 }
