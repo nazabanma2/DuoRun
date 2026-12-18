@@ -24,7 +24,7 @@ function families(items){
   return items;
 }
 function stripAnsi(raw){
-  return String(raw||'').replace(/\x1B\[[0-?]*[ -/]*[@-~]/g,'').split('\n').map(l=>l.split('\r').pop()).join('\n');
+  return String(raw||'').replace(/\x1B\[[0-?]*[ -/]*[@-~]/g,'').split(/\r?\n/).map(l=>l.split('\r').pop()).join('\n');
 }
 
 function parseAgyUsage(raw){

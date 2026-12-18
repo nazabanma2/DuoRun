@@ -1,3 +1,5 @@
+import {buildModelMenu,effortLabel} from './model-menu.js';
+
 const $ = id => document.getElementById(id);
 const names = {agy:'Antigravity',codex:'Codex'};
 export function mountComposer({api,store,select,createSession,notice}) {
@@ -7,12 +9,9 @@ export function mountComposer({api,store,select,createSession,notice}) {
   const active = ()=>store.getState().activeSessionId;
   const model = id=>$(id+'-model');
   const effort = id=>$(id+'-effort');
+  const menus = {};
+  const choice = id=>menus[id].get(model(id).value)?.levels.get(effort(id).value);
   let sending=false, attaching=false, selected=null, attachments=[], fromLast=false;
-  function choices() {
-    const values={};
-    for (const id of Object.keys(names)) values[id]={model:model(id).value,effort:effort(id).value};
-    return values;
-  }
   function refreshControls() {
     const s = store.getState(), running = s.activeMeta?.status === 'running', relay = agent.value==='relay';
     $('stop').hidden=!running;
@@ -27,6 +26,8 @@ export function mountComposer({api,store,select,createSession,notice}) {
     const tools = s.providers.tools, warnings=[], blocked=[];
     const jobs = relay ? [[planner.value,'research'],[planner.value==='agy'?'codex':'agy','dev']]:[[agent.value,mode.value]];
     for (const [id,permission] of jobs) {
+      if (!menus[id].has(model(id).value)) blocked.push(names[id]+' 模型已不可用，请在设置中重新选择。');
+      else if (!choice(id)) blocked.push('请在设置中选择 '+names[id]+' 的思考档位。');
       const info=tools?.[id], caps=info?.capabilities;
       if (!info) continue;
       const who = names[id]+' ';
@@ -52,21 +53,34 @@ export function mountComposer({api,store,select,createSession,notice}) {
     input.style.height=input.scrollHeight+'px';
     refreshControls();
   }
-  function fillEffort(id) {
-    const row=store.getState().models[id]?.items.find(x=>x.id===model(id).value);
-    const options=row?.efforts || [];
-    effort(id).replaceChildren(new Option(row?.family?.level || '默认思考',''),...options.map(x=>new Option(x,x)));
-    effort(id).disabled=!options.length;
+  function fillEffort(id,previous='') {
+    const levels=menus[id].get(model(id).value)?.levels;
+    const options=[new Option(levels?.has('') ? '默认思考':'请选择档位','')];
+    for (const level of levels?.keys() || []) {
+      if (level) options.push(new Option(id==='agy' ? effortLabel(level) : level,level));
+    }
+    if (previous && !levels?.has(previous)) {
+      const unavailable=new Option(effortLabel(previous)+'（已失效）',previous);
+      unavailable.disabled=true;
+      options.push(unavailable);
+    }
+    effort(id).replaceChildren(...options);
+    effort(id).value=previous;
+    effort(id).disabled=!levels || options.length===1;
   }
   for (const [id,label] of Object.entries(names)) {
-    const group=document.createElement('div'), picker=document.createElement('select'), level=document.createElement('select');
+    const group=document.createElement('div'), title=document.createElement('span');
+    const picker=document.createElement('select'), level=document.createElement('select');
+    menus[id]=buildModelMenu(id,[]);
+    title.textContent=label;
     picker.id=id+'-model';
     picker.setAttribute('aria-label',label+' 模型');
     level.id=id+'-effort';
     level.setAttribute('aria-label',label+' 思考程度');
     picker.append(new Option('沿用 CLI',''));
-    picker.onchange=()=>fillEffort(id);
-    group.append(label,picker,level);
+    picker.onchange=()=>{ fillEffort(id); refreshControls(); };
+    level.onchange=refreshControls;
+    group.append(title,picker,level);
     $('model-list').append(group);
     fillEffort(id);
   }
@@ -75,13 +89,18 @@ export function mountComposer({api,store,select,createSession,notice}) {
     try {
       await Promise.all(Object.keys(names).map(async id=>{
         const cat = await api.post('/api/models',{provider:id,refresh:force});
-        store.setModels(id,cat);
         const prev=model(id).value, level=effort(id).value;
-        model(id).replaceChildren(new Option('沿用 CLI',''),...cat.items.map(x=>new Option(x.name,x.id)));
-        if (prev && !cat.items.some(x=>x.id===prev)) model(id).append(new Option(prev,prev));
+        const previousName=menus[id].get(prev)?.name || model(id).selectedOptions[0].text;
+        menus[id]=buildModelMenu(id,cat.items);
+        model(id).replaceChildren(...Array.from(menus[id],([key,row])=>new Option(row.name,key)));
+        if (!menus[id].has(prev)) {
+          const missing=new Option(previousName,prev);
+          missing.disabled=true;
+          model(id).append(missing);
+        }
         model(id).value=prev;
-        fillEffort(id);
-        if (level && [...effort(id).options].some(o=>o.value===level)) effort(id).value=level;
+        fillEffort(id,level);
+        store.setModels(id,cat);
         if (cat.error) notice(cat.error);
       }));
     } catch (e) { notice(e.message); }
@@ -162,7 +181,9 @@ export function mountComposer({api,store,select,createSession,notice}) {
     e.preventDefault();
     if ($('send').disabled || $('send').hidden) return;
     const text = input.value.trim(), relay=agent.value==='relay';
-    const models=choices(), body={text,allowMcp:mcp.checked,allowInstall:install.checked,attachmentIds:attachments.map(a=>a.id)};
+    const models={agy:choice('agy'),codex:choice('codex')};
+    if (relay ? !models.agy || !models.codex : !models[agent.value]) return;
+    const body={text,allowMcp:mcp.checked,allowInstall:install.checked,attachmentIds:attachments.map(a=>a.id)};
     if (relay) Object.assign(body,{planner:planner.value,implementer:planner.value==='agy'?'codex':'agy',
       maxRounds:Number($('rounds').value),verifyPolicy:$('verify').value,requirePlanApproval:true,models});
     else Object.assign(body,{agent:agent.value,mode:mode.value,...models[agent.value],handoffFromLast:fromLast});

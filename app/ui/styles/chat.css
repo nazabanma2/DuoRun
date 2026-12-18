@@ -20,8 +20,10 @@ textarea::placeholder,input::placeholder{color:var(--text-muted)}
 #chips button span{overflow:hidden;text-overflow:ellipsis}
 #chips img{max-width:34px;height:28px;object-fit:cover}
 #settings{position:absolute;bottom:62px;right:12px;width:min(440px,95%);padding:16px;z-index:5;background:var(--bg-popover);box-shadow:var(--shadow-dropdown);max-height:55dvh;overflow:auto}
-#settings label,#model-list>div{display:flex;align-items:center;gap:7px;justify-content:space-between;margin-top:10px;font-size:13px}
-#model-list select,#settings label>*{min-width:0;max-width:38%;font-size:12px}
+#settings label{display:flex;align-items:center;gap:7px;justify-content:space-between;margin-top:10px;font-size:13px}
+#settings label>*{min-width:0;max-width:38%;font-size:12px}
+#model-list>div{display:grid;grid-template-columns:80px minmax(0,1fr) 116px;align-items:center;gap:7px;margin-top:10px;font-size:13px}
+#model-list select{min-width:0;padding-inline:8px;font-size:12px}
 #settings fieldset{border:1px solid var(--line);border-radius:14px;margin:14px 0 0;padding:10px}
 #settings small{display:block;margin-top:10px}
 #advice{font-size:12px;color:var(--text-notice);padding:6px 10px}
@@ -67,6 +69,8 @@ th{background:var(--bg-secondary)}
 .patch .hunk{color:var(--accent-text);background:var(--accent-soft)}
 @media(max-width:1320px){.toolbar #settings-toggle span{display:none}}
 @media(max-width:580px){
+  #model-list>div{grid-template-columns:minmax(0,1fr) 112px}
+  #model-list span{grid-column:1/-1}
   .toolbar{gap:4px}
   .toolbar button,.toolbar select,.toolbar .agent-select{font-size:12px;padding-inline:4px}
   #agent-icon,.compose-foot small,#send svg{display:none}

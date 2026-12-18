@@ -17,10 +17,13 @@
 - 差异先限定子目录和变更清单，再与原项目当前文件比较。预览后校验版本及两侧指纹，回写前备份，撤销遇到冲突整批拒绝。回写不提交 Git。删除记录会移除撤销备份，默认保留工作区。
 - 流式输出按记录脱敏后再写入事件。前端令牌只取地址片段并立即清除，用请求头访问接口。不要把真实 URL、附件、密钥、个人目录、运行数据或截图加入仓库。
 - 前端模块目录的 package.json 只声明 ES 模块类型，便于 Node 直接测试，无第三方包和构建步骤。保留 [BoardUI 归属](BOARDUI.md)、原始图标和光桥。
+- Antigravity 在 [model-menu.js](../app/ui/modules/model-menu.js) 按模型合并思考档位。[composer.js](../app/ui/modules/composer.js) 单聊和接力共用同一份映射。型号已包含档位时只传目录中的原始 ID，避免重复传 `--effort`。原生 `efforts` 仍独立传递。没有基础型号时必须选档，刷新后缺失的型号或档位需重选。回归见 [ui-models.test.js](../tests/v2/ui-models.test.js)。
 
 ## 验收
 
 最终复跑各阶段指定命令，Phase 1 为 22/22（包含原项目手改与跨片段脱敏两项补测），Phase 2 为 9/9，Phase 3 为 5/5。Phase 4 全套 53/53，零失败、零跳过，Start.cmd 通过 ASCII 和 CRLF 检查。两端以临时 Node 子进程替身验证标准输入、中文工作目录、权限参数与续聊标识。
+
+验收期间修复 Antigravity 选择器后，完整离线测试 57/57，零跳过。隔离 Chrome 用 19 行模拟目录验证 7 个模型、单聊、接力、窄屏及刷新时档位失效和恢复。Windows CRLF 和 LF 均已验证。未调用真实模型。
 
 在根目录打开独立 PowerShell 窗口，执行完整测试。
 
