@@ -29,3 +29,30 @@ test('store isolates parallel session streams, tracks active connection conduit 
   store.applyStreamEvent('s1', { type: 'plan.awaiting_approval', planText: '规划方案' });
   assert.equal(store.getState().activeMeta.pendingGate, 'plan');
 });
+
+test('fetch stream parses split UTF-8, reconnects by sequence and filters replay duplicates', async t=>{
+  const {createApiClient}=await import(pathToFileURL(path.resolve('app/ui/modules/api.js')).href);
+  const original=global.fetch;
+  t.after(()=>{ global.fetch=original; });
+  const ac=new AbortController(), seen=[], cursors=[];
+  t.after(()=>ac.abort());
+  const timeout=setTimeout(()=>ac.abort(),3000);
+  t.after(()=>clearTimeout(timeout));
+  global.fetch=async(url,opts)=>{
+    assert.equal(url,'/api/events/stream');
+    assert.equal(opts.headers['X-DuoRun'],'test');
+    cursors.push(opts.headers['Last-Event-Id']);
+    const frame=Buffer.from('id: 2\nevent: text.delta\ndata: {"delta":"方案"}\n\n');
+    const pos=frame.indexOf(Buffer.from('方'))+1;
+    return new Response(new ReadableStream({start(controller){
+      controller.enqueue(frame.subarray(0,pos));
+      controller.enqueue(frame.subarray(pos));
+      if (cursors.length>1) controller.enqueue(Buffer.from('id: 3\nevent: turn.completed\ndata: {}\n\n'));
+      controller.close();
+    }}));
+  };
+  await createApiClient({token:'test'}).openStream('/api/events/stream',{signal:ac.signal,lastEventId:1,
+    onEvent:e=>{seen.push(e); if(e.type==='turn.completed') ac.abort();}});
+  assert.deepEqual(cursors,['1','2']);
+  assert.deepEqual(seen,[{delta:'方案',type:'text.delta'},{type:'turn.completed'}]);
+});
