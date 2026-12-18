@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {createHash}=require('node:crypto'),{spawn}=require('node:child_process');
 const {clean}=require('./redact');
 const {isTestCommand,invalidSummary,testEvidence}=require('./evidence');
-const VERSION='1.5.13';
+const VERSION='1.5.14';
 const win=process.platform==='win32';
 const appRoot=path.resolve(__dirname,'../..');
 const root=path.join(os.homedir(),'DuoRun-Projects');

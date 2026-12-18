@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.5.13 · 双 AI 协作台</title>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.5.14 · 双 AI 协作台</title>
 <style>
 /* Native iOS-inspired ports from BoardUI 8190cb4 — see BOARDUI.md and BOARDUI-LICENSE.txt. */
 @property --conn-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
@@ -517,10 +517,14 @@ html:not(.dark) .seam-dot{fill:var(--signal,var(--accent))}
 }
 .flow-step:hover{transform:translateY(-1px);color:var(--text-primary);background:var(--bg-hover);border-color:var(--line)}
 .flow-badge{
-  position:relative;flex:none;width:36px;height:36px;border-radius:11px;
+  position:relative;isolation:isolate;flex:none;width:36px;height:36px;border-radius:11px;
   display:grid;place-items:center;background:var(--bg-surface);color:var(--text-secondary);
   border:1px solid var(--line);box-shadow:var(--shadow-xs);
   transition:background-color .25s ease,color .25s ease,border-color .25s ease,box-shadow .25s ease;
+}
+.flow-step:not(.active):hover .flow-badge{
+  border-color:color-mix(in srgb,var(--accent) 38%,var(--line));
+  box-shadow:0 2px 10px -2px var(--accent-soft);
 }
 .flow-badge svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;position:relative;z-index:1}
 .flow-copy{min-width:0;flex:1}
@@ -533,23 +537,30 @@ html:not(.dark) .seam-dot{fill:var(--signal,var(--accent))}
   transition:background-color .22s ease,color .22s ease,border-color .22s ease;
 }
 
-/* Active (Refined Optical Glass Badge + Smooth Perimeter Light, zero corner wobble) */
+/* Active (Refined Optical Glass Badge + Dual-Comet Sweeping Perimeter Rim Light) */
 .flow-step.active{
   background:var(--bg-selected);border-color:color-mix(in srgb,var(--accent) 32%,transparent);color:var(--text-primary);
   box-shadow:0 4px 16px -4px var(--accent-soft);
 }
 .flow-step.active .flow-badge{
   background:radial-gradient(120% 100% at 50% 0%,color-mix(in srgb,var(--accent) 16%,var(--bg-surface)) 0%,var(--bg-surface) 78%);
-  color:var(--accent-text);border-color:color-mix(in srgb,var(--accent) 24%,transparent);
+  color:var(--accent-text);border-color:color-mix(in srgb,var(--accent) 22%,transparent);
   box-shadow:0 2px 10px -2px color-mix(in srgb,var(--accent) 24%,transparent),inset 0 1px 0 rgba(255,255,255,.35);
 }
 .flow-step.active .flow-badge::before{
-  content:"";position:absolute;inset:-1.5px;border-radius:12px;padding:1.5px;pointer-events:none;
-  background:conic-gradient(from var(--conn-angle),transparent 0deg,color-mix(in srgb,var(--accent) 25%,transparent) 50deg,var(--accent) 115deg,#38BDF8 155deg,transparent 225deg,transparent 360deg);
+  content:"";position:absolute;inset:-2px;z-index:2;border-radius:13px;padding:2px;pointer-events:none;
+  background:conic-gradient(from var(--conn-angle),transparent 0deg,var(--accent) 42deg,#38BDF8 74deg,#E0F2FE 88deg,transparent 104deg,transparent 180deg,color-mix(in srgb,var(--indigo) 85%,var(--accent)) 222deg,#60A5FA 254deg,transparent 282deg,transparent 360deg);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
   -webkit-mask-composite:xor;mask-composite:exclude;
-  animation:connSpin 3.6s linear infinite;
+  animation:connSpin 2.4s linear infinite;
 }
+.flow-step.active .flow-badge::after{
+  content:"";position:absolute;inset:-3px;z-index:-1;border-radius:14px;pointer-events:none;
+  background:conic-gradient(from var(--conn-angle),transparent 0deg,var(--accent) 48deg,#38BDF8 84deg,transparent 112deg,transparent 180deg,color-mix(in srgb,var(--indigo) 80%,var(--accent)) 228deg,#60A5FA 264deg,transparent 292deg,transparent 360deg);
+  filter:blur(6px);opacity:.55;
+  animation:connSpin 2.4s linear infinite;
+}
+html.dark .flow-step.active .flow-badge::after{opacity:.72}
 .flow-step.active .flow-copy b{
   background-image:linear-gradient(100deg,var(--text-primary) 18%,var(--accent-text) 50%,var(--text-primary) 82%);
   background-size:240% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;
@@ -583,8 +594,16 @@ html:not(.dark) .seam-dot{fill:var(--signal,var(--accent))}
 
 /* Paused */
 .flow-step.paused{background:var(--bg-notice);border-color:color-mix(in srgb,var(--warn) 30%,transparent);color:var(--text-primary)}
-.flow-step.paused .flow-badge{background:var(--warn-soft);color:var(--text-notice);border-color:color-mix(in srgb,var(--warn) 38%,transparent)}
+.flow-step.paused .flow-badge{
+  background:var(--warn-soft);color:var(--text-notice);
+  border-color:color-mix(in srgb,var(--warn) 46%,transparent);
+  animation:pausedBorderBreath 2.6s ease-in-out infinite;
+}
 .flow-step.paused .flow-tag{background:var(--warn-soft);color:var(--text-notice);border-color:transparent}
+@keyframes pausedBorderBreath{
+  0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--warn) 0%,transparent)}
+  50%{box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 24%,transparent),0 0 10px color-mix(in srgb,var(--warn) 20%,transparent)}
+}
 
 /* Fluid Energy Connector Tracks */
 .flow-link{display:flex;align-items:center;min-width:0}
@@ -996,7 +1015,8 @@ aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-p
     animation:relaySoft 2.6s ease-in-out infinite alternate;
   }
   @keyframes relaySoft{from{opacity:.22}to{opacity:.95}}
-  .event,aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-panel,.log-panel,:is(.badge,.board-chip.mode,#new-job,#start)::before,.pulse,.agent-progress-loading-text,.job-actions:not([hidden]),.flow-step.active .flow-badge::before,.flow-step.active .flow-badge::after,.flow-step.active .flow-copy b,.flow-step.active .flow-tag::before,.flow-step.done .flow-badge::after,.flow-spark{animation:none}
+  .event,aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-panel,.log-panel,:is(.badge,.board-chip.mode,#new-job,#start)::before,.pulse,.agent-progress-loading-text,.job-actions:not([hidden]),.flow-step.active .flow-badge::before,.flow-step.active .flow-badge::after,.flow-step.paused .flow-badge,.flow-step.active .flow-copy b,.flow-step.active .flow-tag::before,.flow-step.done .flow-badge::after,.flow-spark{animation:none}
+  .flow-step.active .flow-badge{border-color:var(--accent)}
   .flow-step.active .flow-copy b{color:var(--text-primary);background:none}
   button,#stage-fill,.board-switch,.board-switch::after,.workspace select,.segmented button,.flow-step,.flow-badge,.flow-fill{transition:none}
 }
@@ -1008,7 +1028,7 @@ aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-p
 <header class="topbar"><div class="topbar-inner">
   <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6H7v24h7L26 18 14 6Z" stroke="#58e6ca"/><path d="M23 6l10 12-10 12" stroke="#89aefc"/></svg>DuoRun<span>双 AI 桌面编程协作台</span></div>
   <div class="top-right">
-    <span class="badge" id="ver">本机控制台 · v1.5.13</span>
+    <span class="badge" id="ver">本机控制台 · v1.5.14</span>
     <button type="button" id="cmd-open" class="kbd-btn" title="快捷命令面板 (Ctrl+K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg>Ctrl+K</button>
     <div id="theme-switch" class="segmented" role="radiogroup" aria-label="外观模式">
       <button type="button" role="radio" data-theme="light" aria-checked="true" data-selected="true">浅色</button>
