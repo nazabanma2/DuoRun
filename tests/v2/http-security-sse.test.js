@@ -17,3 +17,27 @@ test('security rejects bad Host, bad Origin, missing token, and enforces separat
   const buf = await sec.readBinaryBody(okBin, 1024);
   assert.equal(buf.toString(), 'PNG123');
 });
+
+test('handleSessionStream replays persisted events after Last-Event-Id, forwards live deltas, and unsubscribes on close', () => {
+  const { EventEmitter } = require('node:events');
+  const { handleSessionStream } = require('../../app/server/http/sse');
+  let unsubscribed = false, listener = null;
+  const fakeMgr = {
+    getEventsSince: (id, after) => [{ seq: 2, type: 'turn.completed', text: 'old' }].filter((e) => e.seq > after),
+    subscribe: (id, fn) => { listener = fn; return () => { unsubscribed = true; }; },
+  };
+  const req = Object.assign(new EventEmitter(), { headers: { 'last-event-id': '1' } });
+  const chunks = [];
+  const res = {
+    writeHead() {},
+    write(c) { chunks.push(c); },
+    end() {},
+  };
+  handleSessionStream(req, res, { sessionManager: fakeMgr, sessionId: 's1', heartbeatMs: 60000 });
+  listener({ type: 'text.delta', delta: 'live' });
+  req.emit('close');
+  const raw = chunks.join('');
+  assert.match(raw, /id: 2\nevent: turn\.completed/);
+  assert.match(raw, /event: text\.delta\ndata: \{"type":"text\.delta","delta":"live"\}/);
+  assert.equal(unsubscribed, true);
+});
