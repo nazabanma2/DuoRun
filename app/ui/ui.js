@@ -462,22 +462,37 @@ function renderCommands(cmds){
   d.append(sum,list);
   return d;
 }
-function renderQuotaBar(prefix,pct,label){
-  const txt=$(prefix+'-quota'),fill=$(prefix+'-quota-fill');
-  if(txt)txt.textContent=label;
-  if(fill){
-    const v=typeof pct==='number'&&Number.isFinite(pct)?Math.max(0,Math.min(100,pct)):0;
-    fill.style.width=v+'%';
-    fill.className='quota-fill'+(typeof pct==='number'?(v<=10?' low':v<=30?' warn':''):'');
+function setQuotaMeter(txtEl,fillEl,pct,label){
+  const hasNum=typeof pct==='number'&&Number.isFinite(pct);
+  const v=hasNum?Math.max(0,Math.min(100,pct)):0;
+  const tone=hasNum?(v<=10?' low':v<=30?' warn':''):' muted';
+  if(txtEl){
+    txtEl.textContent=label;
+    txtEl.className='quota-val'+tone;
+  }
+  if(fillEl){
+    fillEl.style.width=v+'%';
+    fillEl.className='quota-fill'+(hasNum?(v<=10?' low':v<=30?' warn':''):'');
   }
 }
-function formatQuotaPair(primary,secondary,emptyText){
-  const hasP=typeof primary==='number'&&Number.isFinite(primary);
-  const hasS=typeof secondary==='number'&&Number.isFinite(secondary);
-  if(hasP&&hasS)return {pct:Math.min(primary,secondary),label:`5h ${primary}% · 周 ${secondary}%`};
-  if(hasP)return {pct:primary,label:`5h 剩余 ${primary}%`};
-  if(hasS)return {pct:secondary,label:`周 剩余 ${secondary}%`};
-  return {pct:null,label:emptyText};
+function renderQuotaBar(prefix,pct,label){
+  const grid=$(prefix+'-quota-grid'),lbl=$(prefix+'-quota-label');
+  if(grid?.dataset)grid.dataset.single='true';
+  if(lbl)lbl.textContent='额度';
+  setQuotaMeter($(prefix+'-quota'),$(prefix+'-quota-fill'),pct,label);
+}
+function renderQuotaDual(prefix,fiveHour,weekly,fallback,resets={}){
+  const has5=typeof fiveHour==='number'&&Number.isFinite(fiveHour);
+  const hasW=typeof weekly==='number'&&Number.isFinite(weekly);
+  if(!has5&&!hasW){renderQuotaBar(prefix,null,fallback);return}
+  const grid=$(prefix+'-quota-grid'),lbl=$(prefix+'-quota-label');
+  if(grid?.dataset)grid.dataset.single='false';
+  if(lbl)lbl.textContent='5h';
+  setQuotaMeter($(prefix+'-quota'),$(prefix+'-quota-fill'),has5?fiveHour:null,has5?`${fiveHour}%`:'--');
+  setQuotaMeter($(prefix+'-quota-week'),$(prefix+'-quota-week-fill'),hasW?weekly:null,hasW?`${weekly}%`:'--');
+  const c5=$(prefix+'-quota-5h-cell'),cW=$(prefix+'-quota-week-cell');
+  if(c5)c5.title=has5?`5 小时额度剩余 ${fiveHour}%${resets.fiveHour?` · 重置：${resets.fiveHour}`:''}`:'5 小时额度暂无数据';
+  if(cW)cW.title=hasW?`每周额度剩余 ${weekly}%${resets.weekly?` · 重置：${resets.weekly}`:''}`:'每周额度暂无数据';
 }
 let quotaLoading=false;
 async function loadQuota(refresh=false){
@@ -489,10 +504,14 @@ async function loadQuota(refresh=false){
     const r=await fetch('/quota',{method:'POST',headers:{'X-DuoRun':key||'','Content-Type':'application/json'},body:JSON.stringify({refresh})});
     const q=await r.json();
     if(!r.ok)throw Error(q.error||'查询失败');
-    const agyQ=formatQuotaPair(q.agy?.gemini?.fiveHourRemaining,q.agy?.gemini?.weeklyRemaining,q.agy?.error||'暂无数据');
-    renderQuotaBar('agy',agyQ.pct,agyQ.label);
-    const cxQ=formatQuotaPair(q.codex?.remainingPercent,q.codex?.secondaryRemainingPercent,q.codex?.error||'暂无采样');
-    renderQuotaBar('codex',cxQ.pct,cxQ.label);
+    renderQuotaDual('agy',q.agy?.gemini?.fiveHourRemaining,q.agy?.gemini?.weeklyRemaining,q.agy?.error||'暂无数据',{
+      fiveHour:q.agy?.gemini?.fiveHourResetsAt||'',
+      weekly:q.agy?.gemini?.weeklyResetsAt||''
+    });
+    renderQuotaDual('codex',q.codex?.remainingPercent,q.codex?.secondaryRemainingPercent,q.codex?.error||'暂无采样',{
+      fiveHour:q.codex?.resetsAt?new Date(q.codex.resetsAt).toLocaleString('zh-CN'):'',
+      weekly:q.codex?.secondaryResetsAt?new Date(q.codex.secondaryResetsAt).toLocaleString('zh-CN'):''
+    });
   }catch{
     renderQuotaBar('agy',null,'暂不可用');
     renderQuotaBar('codex',null,'暂不可用');

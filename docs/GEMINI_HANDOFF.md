@@ -1,8 +1,12 @@
-# Gemini 交接 · DuoRun 1.5.11
+# Gemini 交接 · DuoRun 1.5.12
 
-先读 [AGENTS.md](../AGENTS.md) 和 [操作说明](../README.txt)。当前基线为 `v1.5.11`，Windows 自动同步（`DuoRunAutoSync`）保持暂停。下一个补丁版为 `1.5.12`。
+先读 [AGENTS.md](../AGENTS.md) 和 [操作说明](../README.txt)。当前基线为 `v1.5.12`，Windows 自动同步（`DuoRunAutoSync`）保持暂停。下一个补丁版为 `1.5.13`。
 
-## 本次已发布改动（v1.5.11）
+## 本次已发布改动（v1.5.12）
+
+- 侧栏「本机连接」额度 UI 拆分为 `5h` 与 `周` 两条独立并排进度条（`.quota-grid` + `renderQuotaDual`），各自独立着色并附带重置时间悬停提示；离线或异常时自动合并为单栏状态展示。
+
+## 此前已发布改动（v1.5.11）
 
 - 修复 Codex 余额显示不准确且刷新无效的问题：`app/server/quota.js` 改为优先通过 `codex app-server` 的只读 `account/rateLimits/read` RPC 实时读取 5 小时/周剩余额度，失败时回退扫描 `.codex/sessions/*.jsonl` 并校验 `resets_at` 过期自动归位；前端 `app/ui/ui.js` 同步展示 `5h` 与 `周` 额度并为「刷新额度」补充加载态。
 
