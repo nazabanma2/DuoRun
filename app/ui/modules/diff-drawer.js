@@ -54,12 +54,13 @@ export function mountDiffDrawer({ root, store, api, notice }) {
 
   function sync() {
     const { activeMeta: meta } = store.getState();
-    const blocked = !meta?.workspace?.sourceDir || busy || meta.status === 'running';
+    const isDirect = meta?.workspace?.type === 'direct';
+    const blocked = isDirect || !meta?.workspace?.sourceDir || busy || meta.status === 'running';
     apply.disabled = blocked || !selected.size;
     undo.disabled = blocked || !canUndo;
-    all.disabled = !files.querySelector('input:enabled');
+    all.disabled = isDirect || !files.querySelector('input:enabled');
     all.checked = !all.disabled && !files.querySelector('input:enabled:not(:checked)');
-    all.indeterminate = !!selected.size && !all.checked;
+    all.indeterminate = !isDirect && !!selected.size && !all.checked;
   }
 
   function renderStats(el, f) {
@@ -125,6 +126,17 @@ export function mountDiffDrawer({ root, store, api, notice }) {
       const base = '/api/sessions/' + id;
       const [diff, detail] = await Promise.all([api.get(base + '/diff'), api.get(base)]);
       if (active() !== id || version !== epoch) return;
+      if (detail.meta.workspace.type === 'direct') {
+        store.setDiff(id, diff);
+        $('diff-count').textContent = '';
+        const empty = document.createElement('div');
+        empty.className = 'diff-empty';
+        empty.textContent = '直连原目录模式：助手改动已直接写入原文件夹，无需回写。';
+        files.replaceChildren(empty);
+        $('diff-note').textContent = '原目录：' + detail.meta.workspace.sourceDir;
+        sync();
+        return;
+      }
       store.setDiff(id, diff);
       canUndo = detail.backups.some(b => !b.rolledBack);
       $('diff-count').textContent = diff.summary.total ? String(diff.summary.total) : '';

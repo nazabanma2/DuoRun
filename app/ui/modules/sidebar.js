@@ -72,24 +72,49 @@ export function mountSidebar({ store, api, select, notice, createSession }) {
       syncScrim();
     }
   });
+  function syncNewSessionMode() {
+    const form = $('new-form');
+    const hasSource = !!$('source').value.trim().replace(/^["']|["']$/g, '');
+    const isolatedRadio = form.querySelector('input[name="workspaceMode"][value="isolated"]');
+    const directRadio = form.querySelector('input[name="workspaceMode"][value="direct"]');
+    if (directRadio) directRadio.disabled = !hasSource;
+    if (!hasSource && directRadio?.checked && isolatedRadio) isolatedRadio.checked = true;
+    const isDirect = !!directRadio?.checked;
+    const bringDirty = $('bring-dirty');
+    if (bringDirty) {
+      bringDirty.disabled = !hasSource || isDirect;
+      if (!hasSource || isDirect) bringDirty.checked = false;
+      const wrap = bringDirty.closest('.toggle-inline');
+      if (wrap) wrap.hidden = isDirect;
+    }
+  }
   $('create').onclick = () => {
     $('new-form').reset();
+    syncNewSessionMode();
     dialog.showModal();
   };
+  $('source').oninput = syncNewSessionMode;
+  for (const radio of $('new-form').querySelectorAll('input[name="workspaceMode"]')) {
+    radio.onchange = syncNewSessionMode;
+  }
   $('choose-project').onclick = () => $('create').click();
   $('pick').onclick = async () => {
     try {
       const { path } = await api.post('/api/pick', { initial: $('source').value });
-      if (path) $('source').value = path;
+      if (path) {
+        $('source').value = path;
+        syncNewSessionMode();
+      }
     } catch (e) { notice(e.message); }
   };
   $('new-form').onsubmit = async e => {
     e.preventDefault();
     const sourceDir = $('source').value.trim().replace(/^["']|["']$/g, '');
     const title = $('title').value.trim() || sourceDir.split(/[\\/]/).filter(Boolean).at(-1);
+    const workspaceMode = sourceDir ? (new FormData(e.target).get('workspaceMode') || 'isolated') : 'isolated';
     $('create-confirm').disabled = true;
     try {
-      const id = await createSession({ title, sourceDir, bringDirty: $('bring-dirty').checked });
+      const id = await createSession({ title, sourceDir, bringDirty: $('bring-dirty').checked, workspaceMode });
       dialog.close();
       await select(id);
       $('composer-input').focus();
@@ -101,10 +126,21 @@ export function mountSidebar({ store, api, select, notice, createSession }) {
   let target;
   async function chooseDelete(item) {
     try {
-      const diff = await api.get('/api/sessions/' + item.id + '/diff');
+      const isDirect = item.workspaceType === 'direct';
       target = item.id;
       $('delete-form').reset();
-      $('delete-summary').textContent = '「' + item.title + '」工作区有 ' + diff.summary.total + ' 个变更文件。';
+      const removeCard = $('delete-remove-card');
+      const removeInput = removeCard?.querySelector('input');
+      if (removeCard) removeCard.hidden = isDirect;
+      if (removeInput) removeInput.disabled = isDirect;
+      if (isDirect) {
+        $('delete-summary').textContent = '「' + item.title + '」为直连原目录会话，删除记录不会删除你的原文件夹。';
+        $('delete-note').textContent = '将移除本会话的聊天记录和内部附件索引，原目录中的文件保持不变。';
+      } else {
+        const diff = await api.get('/api/sessions/' + item.id + '/diff');
+        $('delete-summary').textContent = '「' + item.title + '」工作区有 ' + diff.summary.total + ' 个变更文件。';
+        $('delete-note').textContent = '两种方式都会移除本会话的附件、事件和回写备份，无法再撤销回写。不会删除原项目。';
+      }
       deletion.showModal();
     } catch (err) { notice(err.message); }
   }

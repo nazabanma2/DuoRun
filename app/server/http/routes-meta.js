@@ -22,7 +22,7 @@ async function routeMeta({key,req,res,reply,body,sessionManager:sm,providerRegis
       const app = ['agy','codex'].includes(body.kind);
       const dir = legacyReader.resolveLegacyOpenDir(body.id,app ? 'projectDir':body.kind);
       if (app) desktop.openDesktopApp(body.kind,dir);
-      else desktop.openExplorer(dir);
+      else await desktop.openExplorer(dir);
       return reply({ok:true});
     }
     case 'POST /api/events/stream': return handleGlobalStream(req,res,{sessionManager:sm});

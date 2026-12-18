@@ -57,9 +57,13 @@ function openDesktopApp(kind,projectDir){
 
 function openExplorer(dir) {
   if (!win) throw Error('仅支持 Windows');
-  const child = spawn(path.join(process.env.SystemRoot, 'explorer.exe'), [safeDirectory(dir)],
-    { detached: true, stdio: 'ignore', windowsHide: true });
-  child.on('error', () => {});
-  child.unref();
+  const target = safeDirectory(dir);
+  const explorer = path.join(process.env.SystemRoot || 'C:\\Windows', 'explorer.exe');
+  return new Promise((resolve, reject) => {
+    const child = spawn(explorer, [target],
+      { detached: true, stdio: 'ignore', windowsHide: false });
+    child.once('error', err => reject(Error('无法打开资源管理器：' + err.message)));
+    child.once('spawn', () => { child.unref(); resolve(target); });
+  });
 }
 module.exports = { detectDesktopApps, openDesktopApp, openExplorer };

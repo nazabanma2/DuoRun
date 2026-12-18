@@ -1,4 +1,5 @@
 const levelOrder = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
+const defaultLevelOrder = ['medium', 'high', 'low', 'xhigh', 'minimal', 'max', 'ultra'];
 const knownLevels = new Set(levelOrder);
 export const effortLabel = level => String(level || '');
 
@@ -27,13 +28,19 @@ function agyFamilies(items) {
     if (rows.length < 2 || new Set(rows.map(x=>x.level)).size !== rows.length) continue;
     const stems = new Set(rows.map(x=>x.row.family?.stem).filter(Boolean));
     if (stems.size > 1) continue;
-    const levels = new Map();
+    const ordered = new Map();
     for (const level of ['', ...levelOrder]) {
       const item = rows.find(x=>x.level===level);
       // The exact model ID already encodes the effort. Do not also pass --effort.
-      if (item) levels.set(level,{model:item.row.id,effort:''});
+      if (item) ordered.set(level,{model:item.row.id,effort:''});
     }
-    if (levels.size !== rows.length) continue;
+    if (ordered.size !== rows.length) continue;
+    const levels = new Map();
+    if (!ordered.has('')) {
+      const fallback = defaultLevelOrder.find(level => ordered.has(level));
+      if (fallback) levels.set('', ordered.get(fallback));
+    }
+    for (const [level, entry] of ordered) levels.set(level, entry);
     const family = {name,levels};
     for (const {row} of rows) families.set(row.id,family);
   }

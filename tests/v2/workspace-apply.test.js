@@ -125,3 +125,46 @@ test('review compares against current source including manual edits and permits 
   await wm.rollback(ws,{backupsRoot});
   assert.equal(fs.readFileSync(source,'utf8'),'another edit\n');
 });
+
+test('direct workspace binds sourceDir directly, avoids polluting .git/.duorun, rejects apply/rollback, and never deletes sourceDir', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'duorun-direct-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const sourceDir = path.join(root, '新建文件夹');
+  fs.mkdirSync(sourceDir);
+  fs.writeFileSync(path.join(sourceDir, 'keep.txt'), 'precious');
+  const wsRoot = path.join(root, 'ws');
+  const wm = createWorkspaceManager({ workspacesDir: wsRoot });
+
+  await assert.rejects(() => wm.provision({ sessionId: 'empty-dir', workspaceMode: 'direct' }), /项目文件夹/);
+  const ws = await wm.provision({ sessionId: 'direct01', sourceDir, workspaceMode: 'direct' });
+  assert.equal(ws.type, 'direct');
+  assert.equal(ws.workDir, fs.realpathSync(sourceDir));
+  assert.equal(ws.hasGitBaseline, false);
+  assert.equal(fs.existsSync(path.join(sourceDir, '.git')), false);
+  assert.equal(fs.existsSync(path.join(sourceDir, '.duorun')), false);
+
+  // syncInternalFile defaults to isolated internal dir (does not pollute sourceDir)
+  const internalPath = wm.syncInternalFile(ws, 'handoff.md', 'secret-handoff');
+  assert.equal(fs.existsSync(internalPath), true);
+  assert.equal(fs.existsSync(path.join(sourceDir, '.duorun')), false);
+
+  // inWorkDir option writes explicitly to sourceDir/.duorun when attachment requires sandbox read
+  const attPath = wm.syncInternalFile(ws, 'attachments/pic.png', Buffer.from([1, 2, 3]), { inWorkDir: true });
+  assert.equal(attPath, path.join(fs.realpathSync(sourceDir), '.duorun', 'attachments', 'pic.png'));
+  assert.equal(fs.existsSync(attPath), true);
+
+  // Diff returns empty with direct flag; apply and rollback are blocked
+  const diff = await wm.getDiff(ws, { preview: true });
+  assert.equal(diff.direct, true);
+  assert.equal(diff.summary.total, 0);
+  await assert.rejects(() => wm.apply(ws, { files: ['keep.txt'], backupsRoot: path.join(root, 'bk') }), /直连/);
+  await assert.rejects(() => wm.rollback(ws, { backupsRoot: path.join(root, 'bk') }), /直连/);
+
+  // cleanup(mode:'delete') MUST protect sourceDir and only remove internal container
+  const cleaned = await wm.cleanup(ws, { mode: 'delete' });
+  assert.equal(cleaned.protected, true);
+  assert.equal(cleaned.cleaned, false);
+  assert.equal(fs.existsSync(path.join(sourceDir, 'keep.txt')), true);
+  assert.equal(fs.readFileSync(path.join(sourceDir, 'keep.txt'), 'utf8'), 'precious');
+  assert.equal(fs.existsSync(path.join(wsRoot, 'direct01')), false);
+});

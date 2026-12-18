@@ -72,7 +72,7 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
       await registry.listModels(agent);
       if (!registry.supports(agent,config.model,config.effort)) throw Error('模型不支持所选思考程度');
     }
-    const req = { agent,mode,prompt,roleHint,...config,allowMcp:input.allowMcp === true,allowInstall:input.allowInstall === true,
+    const req = { agent,mode,prompt,roleHint,...config,workspaceType:ws.type,allowMcp:input.allowMcp === true,allowInstall:input.allowInstall === true,
       threadId:meta.threads[agent],workDir:ws.workDir,env:wm.buildEnv(ws),
       attachments:syncSessionAttachments(wm,ws,store,id,input.attachmentIds) };
     if (previous || input.handoffFromLast || roleHint) {

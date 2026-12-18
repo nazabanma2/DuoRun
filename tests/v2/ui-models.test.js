@@ -29,10 +29,14 @@ test('Antigravity groups the model list, orders only supported levels and sends 
   const options = [...buildModelMenu('agy',items).values()];
   assert.deepEqual(options.map(x=>x.name),
     ['沿用 CLI','Gemini 4 Neon','Gemini 4 Carbon','Orchestrator (Neon)','Orchestrator (Carbon)']);
-  assert.deepEqual([...options[1].levels.keys()],['low','medium','high','xhigh']);
-  assert.deepEqual([...options[2].levels.keys()],['low','medium','high']);
-  assert.equal(options[2].levels.has(''),false);
+  assert.deepEqual([...options[1].levels.keys()],['','low','medium','high','xhigh']);
+  assert.deepEqual([...options[2].levels.keys()],['','low','medium','high']);
+  assert.deepEqual(options[1].levels.get(''),{model:'neon-medium',effort:''});
+  assert.deepEqual(options[2].levels.get(''),{model:'carbon-medium',effort:''});
   assert.deepEqual(options[3].levels.get(''),{model:'orchestrator-neon',effort:''});
+  await agy.runTurn({mode:'research',prompt:'test',...options[2].levels.get('')});
+  assert.equal(args[args.indexOf('--model')+1],'carbon-medium');
+  assert.ok(!args.includes('--effort'));
   await agy.runTurn({mode:'research',prompt:'test',...options[2].levels.get('high')});
   assert.equal(args[args.indexOf('--model')+1],'carbon-high');
   assert.ok(!args.includes('--effort'));
@@ -53,6 +57,7 @@ test('Antigravity keeps a real default, resolves opaque IDs and leaves ambiguous
   assert.deepEqual(a.levels.get(''),{model:'a',effort:''});
   assert.deepEqual(a.levels.get('high'),{model:'a-high',effort:''});
   assert.equal(opus.name,'Claude Opus 5.5');
+  assert.deepEqual(opus.levels.get(''),{model:'v12',effort:''});
   assert.deepEqual(opus.levels.get('medium'),{model:'v12',effort:''});
   for (const key of ['b1','b2','b3','c']) assert.equal(options.get(key).levels.get('').model,key);
 });
@@ -81,9 +86,16 @@ test('Antigravity does not infer levels when labels contradict the CLI IDs or fa
 });
 
 test('effortLabel formats thinking levels symmetrically without Chinese explanation prefixes', async () => {
-  const { effortLabel } = await menu;
+  const { effortLabel, buildModelMenu } = await menu;
   for (const level of ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']) {
     assert.equal(effortLabel(level), level);
   }
   assert.equal(effortLabel(''), '');
+  const noMedium = buildModelMenu('agy', [
+    { id: 'helium-low', name: 'Gemini Helium (Low)' },
+    { id: 'helium-high', name: 'Gemini Helium (High)' },
+  ]);
+  const helium = noMedium.get('@Gemini Helium');
+  assert.deepEqual([...helium.levels.keys()], ['', 'low', 'high']);
+  assert.deepEqual(helium.levels.get(''), { model: 'helium-high', effort: '' });
 });

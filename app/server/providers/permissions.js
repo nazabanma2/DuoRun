@@ -61,8 +61,11 @@ function buildCodexArgs(req, caps = {}) {
 
 function buildSystemPrompt(req) {
   const dev = req.mode === 'dev';
+  const devRule = req.workspaceType === 'direct'
+    ? '仅在当前绑定的项目目录内编辑、执行命令和测试。禁止越界修改其他目录及共享依赖，未经用户明确要求禁止提交。'
+    : '仅在当前隔离工作区内编辑、执行命令和测试。禁止改动原项目及共享依赖，禁止提交。';
   return clean([
-    dev ? '仅在当前隔离工作区内编辑、执行命令和测试。禁止改动原项目及共享依赖，禁止提交。' :
+    dev ? devRule :
       req.mode === 'review' ? '独立只读审查，核对改动和测试结果，列出问题与建议。' : '只读调研，提供解答或方案，不修改文件。',
     dev && req.allowInstall === true ? '允许在当前工作区内按需安装依赖。' : '禁止安装依赖。',
     req.allowMcp === true ? '' : '禁止使用 MCP。',
@@ -71,7 +74,9 @@ function buildSystemPrompt(req) {
     req.roleHint === 'implementer' && '按已批准的方案实施。最后单独运行测试，报告真实结果，末行输出 TESTED 或 UNTESTED。',
     req.handoffSummary,
     req.handoffFileRel && '完整交接请读取 ' + req.handoffFileRel,
-    ...(req.attachments || []).map(a => '附件 ' + a.relPath),
+    ...(req.attachments || []).map(a => a.inlineText !== undefined
+      ? '附件 ' + (a.name || a.id || '文本') + ' 内容：\n' + a.inlineText
+      : '附件 ' + a.relPath),
     '用户消息', req.prompt
   ].filter(Boolean).join('\n'));
 }

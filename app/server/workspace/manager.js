@@ -48,6 +48,15 @@ function createWorkspaceManager({ workspacesDir = WORKSPACES_DIR } = {}) {
     return resolveSubPath(ensureDirectory(workspacesDir),id);
   }
   function validate(ws) {
+    if (ws.type === 'direct') {
+      const src = validateSource(ws.sourceDir);
+      if (!src || path.relative(src, ws.wtRoot) || path.relative(src, ws.workDir)) throw Error('直连工作区路径无效');
+      safeDirectory(ws.workDir);
+      const dir = container(ws.sessionId);
+      if (inside(src, dir) || inside(dir, src)) throw Error('工作区与源目录重叠');
+      if (fs.existsSync(dir)) safeDirectory(dir);
+      return dir;
+    }
     const dir = safeDirectory(container(ws.sessionId));
     const project = resolveSubPath(dir,'project');
     const expected = ws.subPath ? resolveSubPath(project,ws.subPath) : project;
@@ -56,10 +65,19 @@ function createWorkspaceManager({ workspacesDir = WORKSPACES_DIR } = {}) {
     safeDirectory(expected);
     return dir;
   }
-  async function provision({sessionId,sourceDir='',bringDirty=false,signal}) {
+  async function provision({sessionId,sourceDir='',bringDirty=false,workspaceMode='isolated',signal}) {
+    if (!['isolated','direct'].includes(workspaceMode)) throw Error('无效工作区模式');
     const src = validateSource(sourceDir);
+    if (workspaceMode === 'direct' && !src) throw Error('直连原目录模式需要选择本机项目文件夹');
     const dir = container(sessionId);
     if (src && (inside(src,dir) || inside(dir,src))) throw Error('工作区与源目录重叠');
+    if (workspaceMode === 'direct') {
+      fs.mkdirSync(dir);
+      fs.mkdirSync(path.join(dir,'internal'));
+      return { sessionId,type:'direct',sourceDir:src,repoRoot:'',subPath:'',
+        isDirty:false,bringDirty:false,branchName:'',createdAt:Date.now(),
+        wtRoot:src,workDir:src,hasGitBaseline:false };
+    }
     const info = src ? await detectGitRepo(src) : {};
     const type = info.isGit ? 'worktree' : src ? 'copy' : 'empty';
     const ws = { sessionId,type,sourceDir:src,repoRoot:info.repoRoot || '',subPath:info.subPath || '',
@@ -102,6 +120,7 @@ function createWorkspaceManager({ workspacesDir = WORKSPACES_DIR } = {}) {
   }
   async function getDiff(ws,opts={}) {
     validate(ws);
+    if (ws.type === 'direct') return { ...summarize([]), direct:true };
     const preview = opts.preview && ws.sourceDir;
     const diff = ws.hasGitBaseline ? await getGitDiff(ws.wtRoot,ws.subPath,{
       ...opts,base:ws.base,namesOnly:!!(preview || opts.namesOnly)
@@ -127,6 +146,7 @@ function createWorkspaceManager({ workspacesDir = WORKSPACES_DIR } = {}) {
     return {hasChanges:summary.total > 0,total:summary.total};
   }
   async function apply(ws,{files,backupsRoot,requirePreview=false,previewId}) {
+    if (ws.type === 'direct') throw Error('直连原目录模式不支持回写或撤销');
     validate(ws);
     const result = await applyChangesToSource({ sourceDir:ws.sourceDir, workDir:ws.workDir, repoKey:key(ws), files, backupsRoot,
       async verify(items) {
@@ -146,6 +166,7 @@ function createWorkspaceManager({ workspacesDir = WORKSPACES_DIR } = {}) {
     return result;
   }
   async function rollback(ws,{backupsRoot,applyId}) {
+    if (ws.type === 'direct') throw Error('直连原目录模式不支持回写或撤销');
     validate(ws);
     const result = await rollbackApply({sourceDir:ws.sourceDir,repoKey:key(ws),backupsRoot,applyId});
     previews.delete(ws.sessionId);
@@ -153,6 +174,13 @@ function createWorkspaceManager({ workspacesDir = WORKSPACES_DIR } = {}) {
   }
   async function cleanup(ws,{mode='keep'}={}) {
     previews.delete(ws.sessionId);
+    if (ws.type === 'direct') {
+      if (mode === 'delete') {
+        const dir = validate(ws);
+        if (fs.existsSync(dir)) await removeCopyWorkspace(dir,workspacesDir);
+      }
+      return {cleaned:false,protected:true};
+    }
     if (mode !== 'delete') return {cleaned:false};
     const dir = validate(ws);
     if (ws.type === 'worktree') {
@@ -162,14 +190,16 @@ function createWorkspaceManager({ workspacesDir = WORKSPACES_DIR } = {}) {
     await removeCopyWorkspace(dir,workspacesDir);
     return {cleaned:true};
   }
-  function syncInternalFile(ws,name,content) {
-    validate(ws);
-    const internal = ensureDirectory(resolveSubPath(ws.workDir,'.duorun'));
+  function syncInternalFile(ws,name,content,opts={}) {
+    const dir = validate(ws);
+    const internal = (ws.type === 'direct' && !opts.inWorkDir) ?
+      ensureDirectory(resolveSubPath(ensureDirectory(dir),'internal')) :
+      ensureDirectory(resolveSubPath(ws.workDir,'.duorun'));
     const file = resolveSubPath(internal,name);
     atomicWrite(file,content);
     return file;
   }
-  const buildEnv = (ws,env) => { validate(ws); return buildInjectedEnv(ws.sourceDir,env); };
-  return { provision,getDiff,inspectDirty,apply,rollback,listBackups,cleanup,buildEnv,syncInternalFile,browseSource };
+  const buildEnv = (ws,env=process.env) => { validate(ws); return ws.type === 'direct' ? {...env} : buildInjectedEnv(ws.sourceDir,env); };
+  return { provision,validate,getDiff,inspectDirty,apply,rollback,listBackups,cleanup,buildEnv,syncInternalFile,browseSource };
 }
 module.exports = { createWorkspaceManager };

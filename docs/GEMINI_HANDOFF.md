@@ -17,9 +17,10 @@
 - 差异先限定子目录和变更清单，再与原项目当前文件比较。预览后校验版本及两侧指纹，回写前备份，撤销遇到冲突整批拒绝。回写不提交 Git。删除记录会移除撤销备份，默认保留工作区。
 - 流式输出按记录脱敏后再写入事件。前端令牌只取地址片段并立即清除，用请求头访问接口。不要把真实 URL、附件、密钥、个人目录、运行数据或截图加入仓库。
 - 前端模块目录的 package.json 只声明 ES 模块类型，便于 Node 直接测试，无第三方包和构建步骤。保留 [BoardUI 归属](BOARDUI.md)、原始图标和光桥。
-- Antigravity 在 [model-menu.js](../app/ui/modules/model-menu.js) 按模型合并思考档位。[composer.js](../app/ui/modules/composer.js) 单聊和接力共用同一份映射。型号已包含档位时只传目录中的原始 ID，避免重复传 `--effort`。原生 `efforts` 仍独立传递。没有基础型号时必须选档，刷新后缺失的型号或档位需重选。回归见 [ui-models.test.js](../tests/v2/ui-models.test.js)。
+- Antigravity 在 [model-menu.js](../app/ui/modules/model-menu.js) 按模型合并思考档位。[composer.js](../app/ui/modules/composer.js) 单聊和接力共用同一份映射。型号已包含档位时只传目录中的原始 ID，避免重复传 `--effort`。原生 `efforts` 仍独立传递。没有基础型号时将「默认思考」自动映射到该族默认档位（优先 `medium`，其次 `high`/`low`）对应的原始 ID，与 Codex 默认体验保持一致；刷新后缺失的型号或档位仍需重选。回归见 [ui-models.test.js](../tests/v2/ui-models.test.js)。
 - 全站 `<select>` 已通过 [select-menu.js](../app/ui/modules/select-menu.js) 升级为 `document.body` 视口碰撞感知 Portal 玻璃菜单，消除原生弹窗遮挡输入区与设置面板裁切问题；聊天时间线内嵌失败/停止状态面板、骨架等待态、结构化协作过程手风琴、增强安全 Markdown、浮动回到底部按钮与集成式开关胶囊，并统一了 Windows 兼容的 Spring 动效曲线与 z-index 层级。
 - v2.0.1 移除了 Antigravity 思考档位选项的中文解释前缀（与 Codex 保持一致，统一显示 `low`/`medium`/`high`/`xhigh` 等原始档位标识），并筛查修复了全站多处 UI 不对称问题（占位项隐藏、双核接力配置控件背景与圆角统一、侧栏无数据文案与检测加载态统一、模型失效后缀与双引擎惰性加载对称、快捷键排版与状态徽章边框对齐）。
+- v2.1.0 新增可选「直连原目录」模式（默认仍为隔离工作区，详见 [设计稿](superpowers/specs/2026-12-19-direct-workspace-and-open-dir-design.md)）、修复 Windows `openExplorer` `windowsHide: true` 与静默吞错、对话顶栏支持展示与分别打开原目录/工作区，并合入 Antigravity 同族「默认思考」自动映射修复。
 
 ## 验收
 

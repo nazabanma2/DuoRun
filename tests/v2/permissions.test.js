@@ -47,4 +47,13 @@ test('system prompt omits 1500-char cap and reflects allowInstall and handoffFil
   assert.doesNotMatch(p, /限 1500 字/);
   assert.match(p, /\.duorun\/handoff\.md/);
   assert.match(p, /允许在当前工作区内按需安装依赖/);
+
+  const direct = buildSystemPrompt({
+    prompt: '生成图', workDir: 'C:\\proj', mode: 'dev', workspaceType: 'direct',
+    attachments: [{ name: 'note.md', inlineText: '重要说明' }],
+  });
+  assert.match(direct, /当前绑定的项目目录内编辑/);
+  assert.match(direct, /未经用户明确要求禁止提交/);
+  assert.doesNotMatch(direct, /禁止改动原项目/);
+  assert.match(direct, /附件 note\.md 内容：\n重要说明/);
 });

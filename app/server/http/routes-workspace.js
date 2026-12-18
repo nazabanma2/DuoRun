@@ -14,11 +14,13 @@ async function routeWorkspace({action,req,id,url,body,reply,desktop,workspaceMan
     }
     if (action === 'open-desktop' || action === 'open-dir') {
       const ws = sm.workspace(id);
-      workspaceManager.buildEnv(ws,{});
-      const dir = safeDirectory(ws.workDir);
-      if (action === 'open-dir' || body.kind === 'explorer') desktop.openExplorer(dir);
+      workspaceManager.validate(ws);
+      const target = body.target === 'source' ? 'source' : 'work';
+      if (target === 'source' && !ws.sourceDir) throw Error('空白工作区没有关联的原目录');
+      const dir = safeDirectory(target === 'source' ? ws.sourceDir : ws.workDir);
+      if (action === 'open-dir' || body.kind === 'explorer') await desktop.openExplorer(dir);
       else desktop.openDesktopApp(body.kind,dir);
-      return reply({ok:true});
+      return reply({ok:true,dir,target});
     }
   }
   return reply({error:'没有此接口'},404);

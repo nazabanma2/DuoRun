@@ -122,24 +122,74 @@ export function mountChat({ store, api, notice, handoff }) {
     };
   }
 
+  let currentWs = null;
+  const folderName = p => String(p || '').split(/[\\/]/).filter(Boolean).at(-1) || String(p || '');
+
   function updateHead(s) {
     const meta = s.activeMeta;
     const ws = meta?.workspace;
+    currentWs = ws || null;
     $('session-title').textContent = meta?.title || '新会话';
-    $('workspace-label').textContent = ws ? (ws.type === 'worktree' ? 'Worktree · ' + ws.branchName :
-      ws.type === 'copy' ? '独立副本' : '空白工作区') : '尚未选择项目';
-    $('workspace-label').title = ws?.workDir || '';
-    $('open-dir').hidden = desktopSelect.hidden = !ws;
+    const labelBtn = $('workspace-label');
+    if (!ws) {
+      labelBtn.textContent = '尚未选择项目';
+      labelBtn.title = '';
+      labelBtn.disabled = true;
+      delete labelBtn.dataset.mode;
+    } else if (ws.type === 'direct') {
+      labelBtn.textContent = '直连原目录 · ' + folderName(ws.sourceDir);
+      labelBtn.title = '点击在资源管理器中打开原目录：' + ws.sourceDir;
+      labelBtn.disabled = false;
+      labelBtn.dataset.mode = 'direct';
+    } else if (ws.type === 'worktree') {
+      labelBtn.textContent = 'Worktree · ' + ws.branchName + (ws.sourceDir ? '（' + folderName(ws.sourceDir) + '）' : '');
+      labelBtn.title = '原目录：' + ws.sourceDir + '\n隔离工作区：' + ws.workDir + '\n点击打开工作区';
+      labelBtn.disabled = false;
+      labelBtn.dataset.mode = 'worktree';
+    } else if (ws.type === 'copy') {
+      labelBtn.textContent = '独立副本' + (ws.sourceDir ? ' · ' + folderName(ws.sourceDir) : '');
+      labelBtn.title = '原目录：' + ws.sourceDir + '\n隔离工作区：' + ws.workDir + '\n点击打开工作区';
+      labelBtn.disabled = false;
+      labelBtn.dataset.mode = 'copy';
+    } else {
+      labelBtn.textContent = '空白工作区';
+      labelBtn.title = '点击打开工作区：' + ws.workDir;
+      labelBtn.disabled = false;
+      labelBtn.dataset.mode = 'empty';
+    }
+    const openDirBtn = $('open-dir');
+    const openSourceBtn = $('open-source');
+    openDirBtn.hidden = desktopSelect.hidden = !ws;
+    const openDirSpan = openDirBtn.querySelector('span');
+    if (ws?.type === 'direct') {
+      openDirBtn.title = '打开原项目目录：' + ws.sourceDir;
+      if (openDirSpan) openDirSpan.textContent = '原目录';
+    } else {
+      openDirBtn.title = ws ? '打开隔离工作区：' + ws.workDir : '打开工作区';
+      if (openDirSpan) openDirSpan.textContent = '工作区';
+    }
+    if (openSourceBtn) {
+      openSourceBtn.hidden = !(ws?.sourceDir && ws.type !== 'direct');
+      openSourceBtn.title = ws?.sourceDir ? '打开原项目目录：' + ws.sourceDir : '打开原项目目录';
+    }
     syncSelect(desktopSelect);
     $('diff-toggle').disabled = !ws;
-    $('welcome-hint').textContent = ws ? '工作区已就绪，选择助手和权限后发送消息' : '直接提问，或选择本机项目开始协作';
+    $('welcome-hint').textContent = ws?.type === 'direct'
+      ? '直连原目录已就绪，助手将直接在此文件夹内读写并生成产物'
+      : ws ? '工作区已就绪，选择助手和权限后发送消息' : '直接提问，或选择本机项目开始协作';
   }
 
-  function open(kind) {
-    if (!kind) return;
-    api.post('/api/sessions/' + active + '/open-desktop', { kind }).catch(err => notice(err.message));
+  function open(kind, target = 'work') {
+    if (!kind || !active) return;
+    api.post('/api/sessions/' + active + '/open-desktop', { kind, target })
+      .then(res => {
+        if (kind === 'explorer' && res?.dir) notice('已在资源管理器中打开：' + res.dir);
+      })
+      .catch(err => notice(err.message));
   }
-  $('open-dir').onclick = () => open('explorer');
+  $('workspace-label').onclick = () => open('explorer', currentWs?.type === 'direct' ? 'source' : 'work');
+  $('open-dir').onclick = () => open('explorer', currentWs?.type === 'direct' ? 'source' : 'work');
+  $('open-source')?.addEventListener('click', () => open('explorer', 'source'));
   desktopSelect.onchange = e => {
     const kind = e.target.value;
     e.target.value = '';

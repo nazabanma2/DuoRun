@@ -26,6 +26,16 @@ function parseStructuredVerdict(text) {
   if ((raw.match(/^\s*\x60{3}/gm) || []).length % 2 || raw.endsWith('\x60\x60\x60')) return '';
   return marker(raw);
 }
+const MAX_INLINE_HANDOFF_CHARS = 20000;
+const MAX_INLINE_TEXT_ATTACHMENT_BYTES = 32768;
+const TEXT_MIME_RE = /^(?:text\/|application\/(?:json|xml|javascript|x-javascript|toml|yaml|x-yaml|csv)\b)/i;
+const TEXT_EXT_RE = /\.(?:txt|md|markdown|json|ya?ml|toml|ini|cfg|conf|xml|csv|tsv|log|js|mjs|cjs|ts|tsx|jsx|py|go|rs|java|c|h|cpp|css|scss|html|htm|sql|sh|ps1|cmd|bat)$/i;
+
+function isSmallTextAttachment(att, bytes) {
+  return !att.isImage && bytes.length <= MAX_INLINE_TEXT_ATTACHMENT_BYTES && !bytes.includes(0) &&
+    (TEXT_MIME_RE.test(att.mime || '') || TEXT_EXT_RE.test(att.name || ''));
+}
+
 function writeHandoffFile(manager,ws,{title,planText,recentMessages=[],diffSummary,reviewFeedback,evidenceText}) {
   const sections = ['# '+title];
   if (planText) {
@@ -36,7 +46,14 @@ function writeHandoffFile(manager,ws,{title,planText,recentMessages=[],diffSumma
   if (diffSummary) sections.push('## 工作区变动',diffSummary);
   if (reviewFeedback) sections.push('## 审查与批注',reviewFeedback);
   if (evidenceText) sections.push('## 测试证据',evidenceText);
-  manager.syncInternalFile(ws,'handoff.md',clean(sections.join('\n\n')));
+  const full = clean(sections.join('\n\n'));
+  manager.syncInternalFile(ws,'handoff.md',full);
+  if (ws.type === 'direct') {
+    const summary = full.length > MAX_INLINE_HANDOFF_CHARS
+      ? '以下是最近交接记录（过长已截取尾部）：\n\n' + full.slice(-(MAX_INLINE_HANDOFF_CHARS - 500))
+      : '以下是当前会话交接记录：\n\n' + full;
+    return { relPath:'', summary };
+  }
   return { relPath:'.duorun/handoff.md', summary:'请先读取 .duorun/handoff.md，核对当前文件后继续。' };
 }
 function syncSessionAttachments(manager,ws,store,id,ids=[]) {
@@ -48,8 +65,11 @@ function syncSessionAttachments(manager,ws,store,id,ids=[]) {
     const rel = 'attachments/'+att.safeName;
     const bytes = fs.readFileSync(att.absPath);
     if (bytes.length !== att.size) throw Error('附件已变更');
-    const absPath = manager.syncInternalFile(ws,rel,bytes);
-    return {id:key,relPath:'.duorun/'+rel,absPath,mime:att.mime,isImage:att.isImage};
+    if (ws.type === 'direct' && isSmallTextAttachment(att, bytes)) {
+      return {id:key,name:att.name,relPath:'',absPath:'',mime:att.mime,isImage:false,inlineText:clean(bytes.toString('utf8'))};
+    }
+    const absPath = manager.syncInternalFile(ws,rel,bytes,{inWorkDir:ws.type === 'direct'});
+    return {id:key,name:att.name,relPath:'.duorun/'+rel,absPath,mime:att.mime,isImage:att.isImage};
   });
 }
 module.exports = { writeHandoffFile, syncSessionAttachments, parseStructuredVerdict };

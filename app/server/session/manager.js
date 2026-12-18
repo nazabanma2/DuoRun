@@ -40,13 +40,13 @@ function createSessionManager({store,registry,workspaceManager:wm,legacyReader})
   }
   for (const meta of store.listMetas()) if (meta.workspace) register(meta);
 
-  async function createSession({title,sourceDir,bringDirty,defaultAgent='agy',defaultMode='research'}={}) {
+  async function createSession({title,sourceDir,bringDirty,workspaceMode='isolated',defaultAgent='agy',defaultMode='research'}={}) {
     const id = randomBytes(16).toString('hex');
     registry.get(defaultAgent);
     if (!['research','dev','review'].includes(defaultMode)) throw Error('无效权限模式');
     creating++;
     try {
-      const workspace = await wm.provision({sessionId:id,sourceDir,bringDirty:bringDirty===true});
+      const workspace = await wm.provision({sessionId:id,sourceDir,bringDirty:bringDirty===true,workspaceMode});
       const meta = store.create({id,title:clean(title).trim().slice(0,100) || '新会话',workspace,
         status:'idle',threads:{agy:null,codex:null},pendingGate:null,defaultAgent,defaultMode});
       register(meta);

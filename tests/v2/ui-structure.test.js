@@ -41,4 +41,8 @@ test('v2 UI preserves DuoRun logo, BoardUI themes, v1.5.20 liquid silk conduit, 
   assert.doesNotMatch(sidebar, /暂无采样/);
   assert.match(html, /id="scroll-bottom"/);
   assert.match(html, /id="scrim"/);
+  assert.match(html, /id="ws-mode-group"/);
+  assert.match(html, /id="open-source"/);
+  assert.match(html, /id="delete-remove-card"/);
+  assert.match(html, /<button[^>]*id="workspace-label"/);
 });

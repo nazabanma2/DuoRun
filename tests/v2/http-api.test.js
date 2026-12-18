@@ -119,3 +119,44 @@ test('end-to-end HTTP v2 lifecycle: create session, upload 5MB-capable attachmen
     fs.rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('HTTP direct session creation and open-desktop target routing enforce safety and return opened dir', async () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'duorun-v2-http-direct-'));
+  const folder = path.join(base, '素材目录');
+  fs.mkdirSync(folder);
+  const opened = [];
+  const token = 'e'.repeat(48);
+  const store = createSessionStore(path.join(base, 'sessions'));
+  const wm = createWorkspaceManager({ workspacesDir: path.join(base, 'ws') });
+  const reg = createProviderRegistry({ providers: { agy: createMockProvider('agy'), codex: createMockProvider('codex') } });
+  const sm = createSessionManager({ store, registry: reg, workspaceManager: wm });
+  const stubDesktop = {
+    detectDesktopApps: () => ({ agy: false, codex: false }),
+    openDesktopApp: () => {},
+    openExplorer: async dir => { opened.push(dir); },
+  };
+  const server = createHttpServer({ token, offline: true, uiDir: path.join(__dirname, '../../app/ui'), sessionManager: sm, providerRegistry: reg, workspaceManager: wm, desktop: stubDesktop });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const hdrs = { 'X-DuoRun': token, Origin: origin, 'Content-Type': 'application/json' };
+  try {
+    const direct = await (await fetch(`${origin}/api/sessions`, { method: 'POST', headers: hdrs, body: JSON.stringify({ title: '素材', sourceDir: folder, workspaceMode: 'direct' }) })).json();
+    assert.equal(direct.meta.workspace.type, 'direct');
+    const openWork = await (await fetch(`${origin}/api/sessions/${direct.meta.id}/open-desktop`, { method: 'POST', headers: hdrs, body: JSON.stringify({ kind: 'explorer', target: 'source' }) })).json();
+    assert.equal(openWork.ok, true);
+    assert.equal(openWork.dir, fs.realpathSync(folder));
+    assert.equal(opened.at(-1), fs.realpathSync(folder));
+
+    const blank = await (await fetch(`${origin}/api/sessions`, { method: 'POST', headers: hdrs, body: JSON.stringify({ title: '空白' }) })).json();
+    const blankSrc = await fetch(`${origin}/api/sessions/${blank.meta.id}/open-desktop`, { method: 'POST', headers: hdrs, body: JSON.stringify({ kind: 'explorer', target: 'source' }) });
+    assert.equal(blankSrc.status, 400);
+
+    const diffRes = await (await fetch(`${origin}/api/sessions/${direct.meta.id}/diff`, { headers: { 'X-DuoRun': token } })).json();
+    assert.equal(diffRes.direct, true);
+    const applyRes = await fetch(`${origin}/api/sessions/${direct.meta.id}/apply`, { method: 'POST', headers: hdrs, body: JSON.stringify({ files: ['a.txt'], confirm: true }) });
+    assert.equal(applyRes.status, 400);
+  } finally {
+    server.close();
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
