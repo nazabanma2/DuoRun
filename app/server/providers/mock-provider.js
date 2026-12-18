@@ -10,7 +10,8 @@ function createMockProvider(id, responder) {
   async function runTurn(req, emit = () => {}, signal) {
     if (signal?.aborted) throw Error('任务已停止');
     const threadId = req.threadId || 'mock-' + id + '-' + (++seq);
-    const base = { threadId, commands:[], changedAfterTest:false, warnings:[], usage:null };
+    const base = { threadId, commands:[], changedAfterTest:false, warnings:[],
+      usage:{ input_tokens:1240, cached_input_tokens:680, output_tokens:320 } };
     emit({ type:'thread.bound', threadId });
     if (responder) return { ...base, ...await responder(req, emit, signal) };
     emit({ type:'thinking.delta', delta:'正在模拟本地协作流程…' });

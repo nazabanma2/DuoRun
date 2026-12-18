@@ -1,5 +1,6 @@
 import { renderMarkdown } from './markdown.js';
 import { enhanceSelect, syncSelect } from './select-menu.js';
+import { formatUsageSummary } from './usage.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const $ = id => document.getElementById(id);
@@ -325,11 +326,16 @@ export function mountChat({ store, api, notice, handoff }) {
     }
 
     if (['relay.note', 'warning', 'relay.retry', 'relay.completed', 'workspace.apply', 'workspace.rollback'].includes(e.type)) {
+      const relayBase = e.outcome === 'cancel' ? '已取消接力' : '双核接力已完成';
+      const relayUsage = e.type === 'relay.completed' ? formatUsageSummary(e.usage) : null;
+      const relayText = e.type === 'relay.completed'
+        ? [relayBase, e.turns > 0 ? '共 ' + e.turns + ' 轮' : '', relayUsage?.text].filter(Boolean).join(' · ')
+        : '';
       const label = {
         'relay.retry': '继续返修',
         'workspace.apply': '已安全回写到原项目',
         'workspace.rollback': e.conflicts?.length ? '撤销遇到冲突' : '已撤销回写',
-        'relay.completed': e.outcome === 'cancel' ? '已取消接力' : '双核接力已完成',
+        'relay.completed': relayText,
         'relay.note': ({ approve: '已批准实施', fix: '继续返修', revise: '重新规划', accept: '已接受成果', cancel: '取消接力' })[e.action],
       };
       const text = [e.message || label[e.type], e.text || e.reason].filter(Boolean).join(' · ');
@@ -340,7 +346,9 @@ export function mountChat({ store, api, notice, handoff }) {
       } else {
         const tone = e.type === 'workspace.apply' || (e.type === 'relay.completed' && e.outcome !== 'cancel') ? 'ok' :
           e.conflicts?.length ? 'warn' : 'info';
-        timeline.append(buildSystemDivider(text, tone));
+        const pill = buildSystemDivider(text, tone);
+        if (relayUsage?.detail) pill.title = '本趟接力累计用量：' + relayUsage.detail;
+        timeline.append(pill);
       }
     }
 
@@ -456,7 +464,15 @@ export function mountChat({ store, api, notice, handoff }) {
         btn.onclick = () => handoff(other, mode, e);
         actions.append(btn);
       }
-      foot.append(actions, copyButton(() => e.text || '', '复制答复'));
+      const footMeta = node('div', '', 'msg-foot-meta');
+      const usageInfo = formatUsageSummary(e.usage);
+      if (usageInfo) {
+        const usageEl = node('span', usageInfo.text, 'msg-usage');
+        usageEl.title = '本轮用量：' + usageInfo.detail;
+        footMeta.append(usageEl);
+      }
+      footMeta.append(copyButton(() => e.text || '', '复制答复'));
+      foot.append(actions, footMeta);
       c.card.append(foot);
       current = null;
     }

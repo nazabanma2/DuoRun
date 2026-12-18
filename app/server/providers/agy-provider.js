@@ -66,11 +66,18 @@ function createAgyProvider(deps = {}) {
     const caps = await cli.caps();
     let threadId = req.threadId || null;
     const noResume = threadId && caps.supportsResume === false;
-    if (noResume) threadId = null;
-    const { args, warnings } = buildAgyArgs({ ...req, threadId }, caps);
+    let effectiveReq = req;
+    if (noResume) {
+      threadId = null;
+      if (typeof req.resolveFallbackHandoff === 'function') {
+        const fb = await req.resolveFallbackHandoff();
+        if (fb) effectiveReq = { ...req, ...fb };
+      }
+    }
+    const { args, warnings } = buildAgyArgs({ ...effectiveReq, threadId }, caps);
     if (noResume) warnings.push('当前版本无法续聊，已使用会话交接记录');
     warnings.forEach(msg => warning(onEvent, msg));
-    const stdin = JSON.stringify({ event:'user', message:{ content:buildSystemPrompt(req) } }) + '\n';
+    const stdin = JSON.stringify({ event:'user', message:{ content:buildSystemPrompt(effectiveReq) } }) + '\n';
     let final, text = '', tool;
     const answers = createDeltaStream(delta=>onEvent({ type:'text.delta',delta }));
     const summaries = createDeltaStream(delta=>onEvent({ type:'thinking.delta',delta }));

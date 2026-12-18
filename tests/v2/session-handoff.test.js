@@ -71,3 +71,32 @@ test('direct workspace inlines handoff and small text attachments without pollut
     fs.rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('writeHandoffFile marks incremental handoff and trims oldest messages under maxChars without breaking surrogate pairs', async () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'duorun-v2-inc-ho-'));
+  try {
+    const mgr = createWorkspaceManager({ workspacesDir: path.join(base, 'ws') });
+    const ws = await mgr.provision({ sessionId: 'c'.repeat(32) });
+    const out = writeHandoffFile(mgr, ws, {
+      title: '增量裁剪',
+      planText: '核心方案内容',
+      diffSummary: 'M app.js',
+      incremental: true,
+      maxChars: 240,
+      recentMessages: [
+        { who: 'user', text: '很早的第一条消息_' + 'X'.repeat(180) },
+        { who: 'agy', text: '很早的回复_' + 'Y'.repeat(180) },
+        { who: 'user', text: '最新一条关键消息🚀完成' },
+      ],
+    });
+    assert.match(out.summary, /增量交接记录/);
+    const written = fs.readFileSync(path.join(ws.workDir, out.relPath), 'utf8');
+    assert.match(written, /核心方案内容/);
+    assert.match(written, /M app\.js/);
+    assert.match(written, /最新一条关键消息🚀完成/);
+    assert.match(written, /更早的 2 条历史消息已省略以节省额度/);
+    assert.doesNotMatch(written, /很早的第一条消息/);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});

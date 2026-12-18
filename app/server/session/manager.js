@@ -48,7 +48,7 @@ function createSessionManager({store,registry,workspaceManager:wm,legacyReader})
     try {
       const workspace = await wm.provision({sessionId:id,sourceDir,bringDirty:bringDirty===true,workspaceMode});
       const meta = store.create({id,title:clean(title).trim().slice(0,100) || '新会话',workspace,
-        status:'idle',threads:{agy:null,codex:null},pendingGate:null,defaultAgent,defaultMode});
+        status:'idle',threads:{agy:null,codex:null},seenSeq:{agy:0,codex:0},pendingGate:null,defaultAgent,defaultMode});
       register(meta);
       publish(meta,store.appendEvent(id,{type:'session.created',title:meta.title}));
       if (workspace.isDirty) store.appendEvent(id,{type:'warning',message:workspace.bringDirty ?

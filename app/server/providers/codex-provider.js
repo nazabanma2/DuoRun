@@ -174,7 +174,8 @@ function createCodexProvider(deps = {}) {
           /(?:session|thread|rollout).{0,120}(?:not found|does not exist|incompatible)|no (?:saved )?(?:session|rollout) found/i.test(reason)) {
         const msg = '旧线程无法恢复，已带交接记录开启新线程';
         warning(emit,msg);
-        const result = await runTurn({ ...req, threadId:null }, emit, signal);
+        const fb = typeof req.resolveFallbackHandoff === 'function' ? await req.resolveFallbackHandoff() : null;
+        const result = await runTurn({ ...req, ...(fb || {}), threadId:null, resolveFallbackHandoff:null }, emit, signal);
         result.warnings.unshift(msg);
         return result;
       }

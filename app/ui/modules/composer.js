@@ -41,7 +41,7 @@ const modeMeta = {
 export function mountComposer({ api, store, select, createSession, notice }) {
   const form = $('composer'), input = $('composer-input'), draft = new Map();
   const agent = $('agent'), mode = $('mode'), mcp = $('mcp'), install = $('install');
-  const settings = $('settings'), planner = $('planner'), verify = $('verify');
+  const settings = $('settings'), planner = $('planner'), verify = $('verify'), rounds = $('rounds');
   const active = () => store.getState().activeSessionId;
   const model = id => $(id + '-model');
   const effort = id => $(id + '-effort');
@@ -107,6 +107,20 @@ export function mountComposer({ api, store, select, createSession, notice }) {
     if (toggle) toggle.title = names[id] + '：' + summary + '（点击调整模型与思考程度）';
   }
 
+  function updateRelayHint() {
+    const hint = $('relay-hint');
+    if (!hint || !rounds) return;
+    const raw = Number(rounds.value);
+    const maxRounds = Number.isInteger(raw) ? Math.max(0, Math.min(5, raw)) : 1;
+    if (verify.value === 'manual') {
+      hint.textContent = '另一位助手负责实施。当前配置最多 3 轮（审查后等待你人工验收），方案默认等待你的批准后再执行。';
+    } else if (maxRounds === 0) {
+      hint.textContent = '另一位助手负责实施。当前配置最多 3 轮（审查后直接暂停，不自动返修），方案默认等待你的批准后再执行。';
+    } else {
+      hint.textContent = '另一位助手负责实施。当前配置预计 3–' + (3 + maxRounds * 2) + ' 轮（最多自动返修 ' + maxRounds + ' 次），方案默认等待你的批准后再执行。';
+    }
+  }
+
   function refreshControls() {
     const s = store.getState(), running = s.activeMeta?.status === 'running', relay = agent.value === 'relay';
     $('stop').hidden = !running;
@@ -143,6 +157,7 @@ export function mountComposer({ api, store, select, createSession, notice }) {
     syncSelect(mode);
     syncSelect(planner);
     syncSelect(verify);
+    updateRelayHint();
     updateSettingsSummary();
   }
 
@@ -316,6 +331,10 @@ export function mountComposer({ api, store, select, createSession, notice }) {
     if (el === agent) { fromLast = false; if (agent.value === 'relay') showSettings(true); }
     refreshControls();
   };
+  if (rounds) {
+    rounds.oninput = updateRelayHint;
+    rounds.onchange = updateRelayHint;
+  }
   input.oninput = resize;
   input.onkeydown = e => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }

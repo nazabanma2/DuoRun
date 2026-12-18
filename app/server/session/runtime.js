@@ -1,6 +1,7 @@
 'use strict';
 const { LIMITS } = require('../shared/constants');
 const { clean } = require('../shared/redact');
+const { mergeUsage } = require('../shared/usage');
 const { MODES, validateModelId, validateEffort } = require('../providers/permissions');
 const { writeHandoffFile, syncSessionAttachments, parseStructuredVerdict } = require('./handoff');
 const { testEvidence } = require('./evidence');
@@ -22,7 +23,11 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
   const {id,workspace:ws} = meta;
   let controller = null;
   const isRunning = () => !!controller;
-  const event = (type,data={}) => onBroadcast(store.appendEvent(id,{...data,type}));
+  const event = (type,data={}) => {
+    const saved = store.appendEvent(id,{...data,type});
+    onBroadcast(saved);
+    return saved;
+  };
   function save() {
     meta.updatedAt = Date.now();
     store.saveMeta(meta);
@@ -75,14 +80,35 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
     const req = { agent,mode,prompt,roleHint,...config,workspaceType:ws.type,allowMcp:input.allowMcp === true,allowInstall:input.allowInstall === true,
       threadId:meta.threads[agent],workDir:ws.workDir,env:wm.buildEnv(ws),
       attachments:syncSessionAttachments(wm,ws,store,id,input.attachmentIds) };
-    if (previous || input.handoffFromLast || roleHint) {
-      const recentMessages = store.readEvents(id).filter(e => ['user.message','turn.completed','relay.note'].includes(e.type))
+    const hasHistory = !!(previous || input.handoffFromLast || roleHint);
+    const excludeSeq = input.excludeSeq || 0;
+    async function buildHandoff(fullRebuild) {
+      const sinceSeq = (!fullRebuild && meta.threads[agent]) ? (meta.seenSeq?.[agent] || 0) : 0;
+      const recentMessages = store.readEvents(id, sinceSeq)
+        .filter(e => e.seq !== excludeSeq && ['user.message','turn.completed','relay.note'].includes(e.type))
         .map(e => ({who:e.agent || 'user', text:e.text}));
       const diff = await wm.getDiff(ws,{namesOnly:true});
       const diffSummary = diff.files.map(f => f.status+' '+f.path).join('\n');
-      const handoff = writeHandoffFile(wm,ws,{title:meta.title,recentMessages,diffSummary,...meta.relayState});
-      req.handoffFileRel = handoff.relPath;
-      req.handoffSummary = handoff.summary;
+      const incremental = sinceSeq > 0;
+      if (incremental && !recentMessages.length && !diffSummary && !meta.relayState?.planText &&
+          !meta.relayState?.reviewFeedback && !meta.relayState?.evidenceText) {
+        return { relPath:'', summary:'' };
+      }
+      return writeHandoffFile(wm,ws,{title:meta.title,recentMessages,diffSummary,...meta.relayState,incremental});
+    }
+    if (hasHistory) {
+      const caps = registry.getSnapshot()[agent]?.capabilities;
+      const canSkipHandoff = !!(previous === agent && !roleHint && !input.handoffFromLast &&
+        meta.threads[agent] && caps?.supportsResume !== false);
+      if (!canSkipHandoff) {
+        const handoff = await buildHandoff(false);
+        req.handoffFileRel = handoff.relPath;
+        req.handoffSummary = handoff.summary;
+      }
+      req.resolveFallbackHandoff = async () => {
+        const h = await buildHandoff(true);
+        return { handoffFileRel: h.relPath, handoffSummary: h.summary };
+      };
     }
     checkStopped();
     const signal = controller.signal;
@@ -99,13 +125,19 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
     if (!result.text.trim()) throw Error('未收到完整答复');
     meta.threads[agent] = result.threadId ? clean(result.threadId) : null;
     meta.lastAgent = agent;
-    save();
     if (mode === 'dev') {
       const {summary} = await wm.getDiff(ws,{namesOnly:true});
       event('diff.updated',{summary});
     }
     checkStopped();
-    event('turn.completed',{agent,mode,roleHint,text:result.text,usage:result.usage});
+    const completedEv = event('turn.completed',{agent,mode,roleHint,text:result.text,usage:result.usage});
+    if (!meta.seenSeq || typeof meta.seenSeq !== 'object') meta.seenSeq = { agy:0, codex:0 };
+    meta.seenSeq[agent] = completedEv.seq;
+    if (roleHint && meta.relayState) {
+      meta.relayState.turnCount = (meta.relayState.turnCount || 0) + 1;
+      meta.relayState.usageTotals = mergeUsage(meta.relayState.usageTotals, result.usage);
+    }
+    save();
 
     return result;
   }
@@ -119,8 +151,8 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
     if (!MODES.includes(mode)) throw Error('无效权限模式');
     const opts = {...permissions(input),...modelOptions(input),handoffFromLast:input.handoffFromLast === true};
     return execute(async () => {
-      event('user.message',{text,attachmentIds:opts.attachmentIds});
-      await turn(agent,mode,text,opts);
+      const userEv = event('user.message',{text,attachmentIds:opts.attachmentIds});
+      await turn(agent,mode,text,{...opts,excludeSeq:userEv.seq});
     });
   }
 
@@ -131,13 +163,15 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
     event(kind === 'plan' ? 'plan.awaiting_approval':'relay.awaiting_decision',{reason,round:meta.relayState.round});
   }
   function finish(outcome) {
+    const turns = meta.relayState?.turnCount || 0;
+    const usage = meta.relayState?.usageTotals || null;
     meta.pendingGate = null;
     meta.relayState = null;
-    event('relay.completed',{outcome});
+    event('relay.completed',{outcome,turns,usage});
   }
   async function plan() {
     const r = meta.relayState;
-    const result = await turn(r.planner,'research',r.text,r,'planner');
+    const result = await turn(r.planner,'research',r.text,{...r,excludeSeq:r.startUserSeq || 0},'planner');
     r.planText = result.text;
     wm.syncInternalFile(ws,'plan.md',r.planText);
     if (r.requirePlanApproval) return gate('plan','请审核方案后再实施');
@@ -147,10 +181,10 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
     const r = meta.relayState;
     for (;;) {
       checkStopped();
-      const work = await turn(r.implementer,'dev',r.text,r,'implementer');
+      const work = await turn(r.implementer,'dev',r.text,{...r,excludeSeq:r.startUserSeq || 0},'implementer');
       const evidence = testEvidence(work);
       r.evidenceText = clean(evidence.evidence);
-      const review = await turn(r.reviewer,'review',r.text,r,'reviewer');
+      const review = await turn(r.reviewer,'review',r.text,{...r,excludeSeq:r.startUserSeq || 0},'reviewer');
       const verdict = parseStructuredVerdict(review.text);
       r.reviewFeedback = review.text;
       if (r.verifyPolicy === 'manual') return gate('decision','已审查，等待人工验收');
@@ -168,7 +202,7 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
     const text = message(input.text), planner = input.planner ?? 'agy';
     const implementer = input.implementer ?? (planner === 'agy' ? 'codex':'agy');
     const reviewer = input.reviewer ?? planner;
-    const maxRounds = input.maxRounds ?? 2, verifyPolicy = input.verifyPolicy ?? 'none';
+    const maxRounds = input.maxRounds ?? 1, verifyPolicy = input.verifyPolicy ?? 'none';
     for (const agent of [planner,implementer,reviewer]) registry.get(agent);
     if (implementer === reviewer || implementer === planner) throw Error('接力需要两个独立助手');
     if (!Number.isInteger(maxRounds) || maxRounds < 0 || maxRounds > 5) throw Error('返修轮次应为 0 到 5');
@@ -176,8 +210,9 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
     const models = {agy:modelOptions(input.models?.agy),codex:modelOptions(input.models?.codex)};
     return execute(async () => {
       meta.relayState = {text,planner,implementer,reviewer,models,verifyPolicy,maxRounds,round:0,
-        requirePlanApproval:input.requirePlanApproval !== false,...permissions(input)};
-      event('user.message',{text,relay:true,attachmentIds:meta.relayState.attachmentIds});
+        turnCount:0,usageTotals:null,requirePlanApproval:input.requirePlanApproval !== false,...permissions(input)};
+      const userEv = event('user.message',{text,relay:true,attachmentIds:meta.relayState.attachmentIds});
+      meta.relayState.startUserSeq = userEv.seq;
       await plan();
     });
   }

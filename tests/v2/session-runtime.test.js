@@ -113,3 +113,82 @@ test('approval survives restart, manual and exhausted verification wait, cancell
   assert.equal(reviews,2);
   assert.equal(rt.getMeta().status,'idle');
 });
+
+test('same-agent resume skips handoff, cross-agent handoff sends only incremental unseen turns without duplicating current prompt, and relay aggregates usage with default maxRounds=1', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'duorun-quota-rt-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const id = 'd'.repeat(32);
+  const store = createSessionStore(path.join(root, 'sessions'));
+  const wm = createWorkspaceManager({ workspacesDir: path.join(root, 'work') });
+  const ws = await wm.provision({ sessionId: id });
+  // Intentionally omit seenSeq to verify legacy session compatibility
+  const meta = store.create({ id, title: '省流验证', workspace: ws, threads: { agy: null, codex: null }, status: 'idle', pendingGate: null });
+  const agyReqs = [], codexReqs = [];
+  const registry = createProviderRegistry({
+    providers: {
+      agy: createMockProvider('agy', (req) => {
+        agyReqs.push(req);
+        return { text: 'AGY_REPLY_' + agyReqs.length, threadId: req.threadId || 'agy-t1', usage: { input_tokens: 1000, cached_input_tokens: 400, output_tokens: 200 } };
+      }),
+      codex: createMockProvider('codex', (req) => {
+        codexReqs.push(req);
+        return { text: 'CODEX_REPLY_' + codexReqs.length, threadId: req.threadId || 'codex-t1', usage: { input_tokens: 800, cached_input_tokens: 200, output_tokens: 150 } };
+      }),
+    },
+  });
+  const events = [];
+  const rt = createSessionRuntime({ meta, store, registry, workspaceManager: wm, onBroadcast: (e) => events.push(e) });
+
+  // Turn 1 (agy): first turn -> no handoff
+  await rt.sendDirectTurn({ text: '问题1', agent: 'agy', mode: 'research' });
+  assert.equal(agyReqs[0].handoffSummary, undefined);
+
+  // Turn 2 (agy): same agent with valid threadId -> MUST skip handoff
+  await rt.sendDirectTurn({ text: '问题2', agent: 'agy', mode: 'research' });
+  assert.equal(agyReqs[1].handoffSummary, undefined);
+  assert.equal(agyReqs[1].handoffFileRel, undefined);
+  assert.equal(typeof agyReqs[1].resolveFallbackHandoff, 'function');
+
+  // Turn 3 (codex): first time codex joins -> receives history excluding current prompt '问题3'
+  await rt.sendDirectTurn({ text: '问题3', agent: 'codex', mode: 'research' });
+  assert.equal(codexReqs[0].handoffFileRel, '.duorun/handoff.md');
+  const firstHandoff = fs.readFileSync(path.join(ws.workDir, '.duorun/handoff.md'), 'utf8');
+  assert.match(firstHandoff, /AGY_REPLY_2/);
+  assert.doesNotMatch(firstHandoff, /问题3/);
+
+  // Turn 4 (agy): switching back to agy with existing threadId -> incremental handoff only (unseen codex turn, NOT old 问题1)
+  await rt.sendDirectTurn({ text: '问题4', agent: 'agy', mode: 'research' });
+  assert.match(agyReqs[2].handoffSummary, /增量交接记录/);
+  const incHandoff = fs.readFileSync(path.join(ws.workDir, '.duorun/handoff.md'), 'utf8');
+  assert.match(incHandoff, /CODEX_REPLY_1/);
+  assert.doesNotMatch(incHandoff, /问题1/);
+  assert.doesNotMatch(incHandoff, /问题4/);
+
+  // Relay default maxRounds should be 1 and relay.completed must aggregate turns & usage
+  const relayEvents = [];
+  const id2 = 'e'.repeat(32);
+  const ws2 = await wm.provision({ sessionId: id2 });
+  const meta2 = store.create({ id: id2, title: '接力用量', workspace: ws2, threads: { agy: null, codex: null }, status: 'idle', pendingGate: null });
+  const rt2 = createSessionRuntime({
+    meta: meta2, store, workspaceManager: wm, onBroadcast: (e) => relayEvents.push(e),
+    registry: createProviderRegistry({
+      providers: {
+        agy: createMockProvider('agy', (req) => ({
+          text: req.roleHint === 'planner' ? '方案' : 'PASS',
+          threadId: 'a-rel',
+          usage: { input_tokens: 1000, cached_input_tokens: 500, output_tokens: 100 },
+        })),
+        codex: createMockProvider('codex', () => ({
+          text: 'TESTED',
+          threadId: 'c-rel',
+          usage: { input_tokens: 2000, cached_input_tokens: 800, output_tokens: 300 },
+        })),
+      },
+    }),
+  });
+  await rt2.startRelay({ text: '接力任务', requirePlanApproval: false });
+  const doneEv = relayEvents.find((e) => e.type === 'relay.completed');
+  assert.ok(doneEv);
+  assert.equal(doneEv.turns, 3);
+  assert.deepEqual(doneEv.usage, { inputTokens: 4000, cachedInputTokens: 1800, outputTokens: 500, totalTokens: 4500 });
+});

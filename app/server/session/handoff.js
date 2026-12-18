@@ -26,7 +26,7 @@ function parseStructuredVerdict(text) {
   if ((raw.match(/^\s*\x60{3}/gm) || []).length % 2 || raw.endsWith('\x60\x60\x60')) return '';
   return marker(raw);
 }
-const MAX_INLINE_HANDOFF_CHARS = 20000;
+const MAX_HANDOFF_CHARS = 16000;
 const MAX_INLINE_TEXT_ATTACHMENT_BYTES = 32768;
 const TEXT_MIME_RE = /^(?:text\/|application\/(?:json|xml|javascript|x-javascript|toml|yaml|x-yaml|csv)\b)/i;
 const TEXT_EXT_RE = /\.(?:txt|md|markdown|json|ya?ml|toml|ini|cfg|conf|xml|csv|tsv|log|js|mjs|cjs|ts|tsx|jsx|py|go|rs|java|c|h|cpp|css|scss|html|htm|sql|sh|ps1|cmd|bat)$/i;
@@ -36,25 +36,64 @@ function isSmallTextAttachment(att, bytes) {
     (TEXT_MIME_RE.test(att.mime || '') || TEXT_EXT_RE.test(att.name || ''));
 }
 
-function writeHandoffFile(manager,ws,{title,planText,recentMessages=[],diffSummary,reviewFeedback,evidenceText}) {
-  const sections = ['# '+title];
+function safeTail(str, maxLen) {
+  if (maxLen <= 0 || str.length <= maxLen) return maxLen <= 0 ? '' : str;
+  let start = str.length - maxLen;
+  const code = str.charCodeAt(start);
+  if (code >= 0xDC00 && code <= 0xDFFF && start + 1 < str.length) start++;
+  return str.slice(start);
+}
+
+function buildMessageBlocks(recentMessages, budget) {
+  if (!recentMessages.length || budget <= 0) return [];
+  const formatted = recentMessages.map(msg => '## ' + msg.who + '\n\n' + msg.text);
+  const kept = [];
+  let used = 0;
+  for (let i = formatted.length - 1; i >= 0; i--) {
+    const block = formatted[i];
+    const sep = kept.length ? 2 : 0;
+    if (used + sep + block.length <= budget) {
+      kept.push(block);
+      used += sep + block.length;
+    } else {
+      if (!kept.length) {
+        const prefix = '## ' + recentMessages[i].who + '\n\n（过长已截取尾部）\n';
+        const avail = Math.max(0, budget - prefix.length);
+        kept.push(avail > 0 ? prefix + safeTail(recentMessages[i].text, avail) : safeTail(block, budget));
+      }
+      break;
+    }
+  }
+  kept.reverse();
+  const omitted = formatted.length - kept.length;
+  if (omitted > 0) kept.unshift('（更早的 ' + omitted + ' 条历史消息已省略以节省额度）');
+  return kept;
+}
+
+function writeHandoffFile(manager,ws,{title,planText,recentMessages=[],diffSummary,reviewFeedback,evidenceText,incremental=false,maxChars=MAX_HANDOFF_CHARS}) {
+  const fixedHead = ['# ' + title];
+  if (incremental) fixedHead.push('（以下为自你上次发言以来的增量交接记录）');
   if (planText) {
     manager.syncInternalFile(ws,'plan.md',clean(planText));
-    sections.push('## 方案',planText);
+    fixedHead.push('## 方案\n\n' + planText);
   }
-  for (const msg of recentMessages) sections.push('## '+msg.who,msg.text);
-  if (diffSummary) sections.push('## 工作区变动',diffSummary);
-  if (reviewFeedback) sections.push('## 审查与批注',reviewFeedback);
-  if (evidenceText) sections.push('## 测试证据',evidenceText);
-  const full = clean(sections.join('\n\n'));
+  const fixedTail = [];
+  if (diffSummary) fixedTail.push('## 工作区变动\n\n' + diffSummary);
+  if (reviewFeedback) fixedTail.push('## 审查与批注\n\n' + reviewFeedback);
+  if (evidenceText) fixedTail.push('## 测试证据\n\n' + evidenceText);
+  const fixedLen = [...fixedHead, ...fixedTail].join('\n\n').length;
+  const budget = Math.max(0, maxChars - fixedLen - (fixedTail.length ? 4 : 2));
+  const msgBlocks = buildMessageBlocks(recentMessages, budget);
+  const full = clean([...fixedHead, ...msgBlocks, ...fixedTail].join('\n\n'));
   manager.syncInternalFile(ws,'handoff.md',full);
   if (ws.type === 'direct') {
-    const summary = full.length > MAX_INLINE_HANDOFF_CHARS
-      ? '以下是最近交接记录（过长已截取尾部）：\n\n' + full.slice(-(MAX_INLINE_HANDOFF_CHARS - 500))
-      : '以下是当前会话交接记录：\n\n' + full;
-    return { relPath:'', summary };
+    const prefix = incremental ? '以下是自你上次发言以来的增量交接记录：\n\n' : '以下是当前会话交接记录：\n\n';
+    return { relPath:'', summary: prefix + full };
   }
-  return { relPath:'.duorun/handoff.md', summary:'请先读取 .duorun/handoff.md，核对当前文件后继续。' };
+  const summary = incremental
+    ? '请先读取 .duorun/handoff.md（增量交接记录），核对当前文件后继续。'
+    : '请先读取 .duorun/handoff.md，核对当前文件后继续。';
+  return { relPath:'.duorun/handoff.md', summary };
 }
 function syncSessionAttachments(manager,ws,store,id,ids=[]) {
   if (!Array.isArray(ids) || ids.length > 20) throw Error('附件列表无效');

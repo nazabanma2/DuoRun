@@ -51,17 +51,21 @@ test('codex-provider captures thread_id, streams reasoning/commands/text, and su
   assert.ok(seen.some((e) => e.type === 'command.completed' && e.code === 0));
 });
 
-test('missing resume retries exactly once with handoff, without repeating executed commands', async () => {
-  let calls = 0;
+test('missing resume retries exactly once with fallback handoff, without repeating executed commands', async () => {
+  let calls = 0, fallbackCalls = 0;
   const codex = createCodexProvider({resolveBin:()=>['stub'], runProcess: async (_, args, opts) => {
     if (!calls++) { assert.ok(args.includes('resume')); throw Error('thread not found'); }
     assert.ok(!args.includes('resume'));
-    assert.match(opts.stdin,/previous turn/);
+    assert.match(opts.stdin,/rebuilt full history/);
     opts.onLine('{"type":"item.completed","item":{"type":"agent_message","text":"ok"}}');
     opts.onLine('{"type":"turn.completed"}');
   }});
-  const result = await codex.runTurn({threadId:'old', mode:'dev', prompt:'next', handoffSummary:'previous turn'});
+  const result = await codex.runTurn({
+    threadId:'old', mode:'dev', prompt:'next',
+    resolveFallbackHandoff: async () => { fallbackCalls++; return { handoffSummary:'rebuilt full history', handoffFileRel:'' }; }
+  });
   assert.equal(calls,2);
+  assert.equal(fallbackCalls,1);
   assert.equal(result.warnings.length,1);
 });
 

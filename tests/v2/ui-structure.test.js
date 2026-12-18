@@ -45,4 +45,8 @@ test('v2 UI preserves DuoRun logo, BoardUI themes, v1.5.20 liquid silk conduit, 
   assert.match(html, /id="open-source"/);
   assert.match(html, /id="delete-remove-card"/);
   assert.match(html, /<button[^>]*id="workspace-label"/);
+  assert.match(html, /id="rounds"[^>]*value="1"/);
+  assert.match(html, /id="relay-hint"/);
+  assert.match(chatView, /formatUsageSummary/);
+  assert.match(chatView, /msg-usage/);
 });
