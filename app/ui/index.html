@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.5.16 · 双 AI 协作台</title>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.5.17 · 双 AI 协作台</title>
 <style>
 /* Native iOS-inspired ports from BoardUI 8190cb4 — see BOARDUI.md and BOARDUI-LICENSE.txt. */
 @property --conn-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
@@ -537,10 +537,11 @@ html:not(.dark) .seam-dot{fill:var(--signal,var(--accent))}
   transition:background-color .22s ease,color .22s ease,border-color .22s ease;
 }
 
-/* Active (Stage-Specific Semantic Color + GPU Concentric Rim Light + Icon Choreography) */
-#flow-plan{--step-accent:var(--accent);--step-text:var(--accent-text);--step-soft:var(--accent-soft)}
-#flow-work{--step-accent:var(--indigo);--step-text:var(--indigo-text);--step-soft:var(--indigo-soft)}
-#flow-review{--step-accent:var(--mint);--step-text:var(--c-add);--step-soft:var(--mint-soft)}
+/* Active (Stage-Specific Semantic Color + Dual-Theme Light Porcelain / Dark Obsidian Choreography) */
+#flow-plan{--step-accent:var(--accent);--step-text:var(--accent-text);--step-soft:var(--accent-soft);--dark-glow:#38BDF8;--dark-tint:rgba(14,165,233,.16)}
+#flow-work{--step-accent:var(--indigo);--step-text:var(--indigo-text);--step-soft:var(--indigo-soft);--dark-glow:#A78BFA;--dark-tint:rgba(139,92,246,.18)}
+#flow-review{--step-accent:var(--mint);--step-text:var(--c-add);--step-soft:var(--mint-soft);--dark-glow:#34D399;--dark-tint:rgba(16,185,129,.16)}
+.flow-step{overflow:hidden}
 .flow-step.active{
   background:color-mix(in srgb,var(--step-accent,var(--accent)) 10%,var(--bg-surface));
   border-color:color-mix(in srgb,var(--step-accent,var(--accent)) 32%,transparent);
@@ -560,10 +561,72 @@ html:not(.dark) .seam-dot{fill:var(--signal,var(--accent))}
   background:radial-gradient(120% 100% at 50% 0%,color-mix(in srgb,var(--step-accent,var(--accent)) 16%,var(--bg-surface)) 0%,var(--bg-surface) 82%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
 }
+/* Dark Obsidian Bioluminescent Theme Overrides for Workflow */
+html.dark .workflow{
+  background:linear-gradient(180deg,rgba(24,25,31,.92),rgba(15,16,21,.95));
+  border-color:rgba(255,255,255,.10);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 30px rgba(0,0,0,.42);
+}
+html.dark .flow-step{
+  background:rgba(255,255,255,.035);
+  border-color:rgba(255,255,255,.05);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+}
+html.dark .flow-step:hover{
+  background:rgba(255,255,255,.06);
+  border-color:rgba(255,255,255,.12);
+}
+html.dark .flow-badge{
+  background:linear-gradient(180deg,#1F212A,#171820);
+  border-color:rgba(255,255,255,.10);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 2px 6px rgba(0,0,0,.4);
+}
+html.dark .flow-step.active{
+  background:radial-gradient(85% 130% at 14% 50%,var(--dark-tint),rgba(20,22,29,.90) 74%);
+  border-color:color-mix(in srgb,var(--dark-glow) 46%,transparent);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--dark-glow) 34%,rgba(255,255,255,.12)),0 8px 28px -8px color-mix(in srgb,var(--dark-glow) 40%,transparent);
+}
+html.dark .flow-step.active::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+  background:linear-gradient(108deg,transparent 28%,color-mix(in srgb,var(--dark-glow) 13%,transparent) 50%,transparent 72%);
+  transform:translateX(-120%);
+  animation:darkCardSheen 4.2s ease-in-out infinite;
+}
+html.dark .flow-step.active>*{position:relative;z-index:1}
+html.dark .flow-step.active .flow-badge{
+  background:#0D0F15;
+  color:color-mix(in srgb,var(--dark-glow) 78%,#FFFFFF);
+  box-shadow:0 0 18px -2px color-mix(in srgb,var(--dark-glow) 64%,transparent),0 0 6px color-mix(in srgb,var(--dark-glow) 38%,transparent);
+}
+html.dark .flow-step.active .flow-badge::after{
+  background:radial-gradient(105% 105% at 50% 12%,color-mix(in srgb,var(--dark-glow) 26%,#151822) 0%,#0D0F15 78%);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--dark-glow) 40%,rgba(255,255,255,.18));
+}
+html.dark .flow-step.active .flow-badge svg{
+  filter:drop-shadow(0 0 5px color-mix(in srgb,var(--dark-glow) 85%,transparent));
+}
+html.dark .flow-step.active .flow-copy b{
+  background-image:linear-gradient(100deg,#F5F5F7 15%,var(--dark-glow) 50%,#F5F5F7 85%);
+}
+html.dark .flow-step.active .flow-tag{
+  background:color-mix(in srgb,var(--dark-glow) 16%,rgba(13,15,21,.75));
+  color:color-mix(in srgb,var(--dark-glow) 82%,#FFFFFF);
+  border-color:color-mix(in srgb,var(--dark-glow) 44%,transparent);
+  box-shadow:0 0 12px -2px color-mix(in srgb,var(--dark-glow) 38%,transparent);
+}
+html.dark .flow-step.active .flow-tag::before{
+  background:var(--dark-glow);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--dark-glow) 28%,transparent),0 0 8px var(--dark-glow);
+}
+@keyframes darkCardSheen{0%{transform:translateX(-120%)}55%,100%{transform:translateX(130%)}}
+
 /* 1. Plan: Blueprint compass orbit + layered architecture levitation */
 #flow-plan.active .flow-badge::before{
   background:conic-gradient(from 0deg,transparent 0deg,color-mix(in srgb,var(--accent) 40%,transparent) 40deg,var(--accent) 105deg,#38BDF8 150deg,#E0F2FE 170deg,transparent 192deg,transparent 360deg);
   animation:ringSpin 2.6s linear infinite;
+}
+html.dark #flow-plan.active .flow-badge::before{
+  background:conic-gradient(from 0deg,transparent 0deg,#0284C7 35deg,#38BDF8 100deg,#BAE6FD 142deg,#FFFFFF 164deg,transparent 184deg,transparent 360deg);
 }
 #flow-plan.active .flow-badge svg path:nth-child(1){animation:planLayerTop 2s ease-in-out infinite}
 #flow-plan.active .flow-badge svg path:nth-child(2){animation:planLayerMid 2s ease-in-out infinite}
@@ -577,6 +640,9 @@ html:not(.dark) .seam-dot{fill:var(--signal,var(--accent))}
   background:conic-gradient(from 0deg,transparent 0deg,#8B5CF6 40deg,#38BDF8 74deg,#EDE9FE 88deg,transparent 104deg,transparent 180deg,var(--indigo) 220deg,#60A5FA 254deg,transparent 282deg,transparent 360deg);
   animation:ringSpin 1.75s linear infinite;
 }
+html.dark #flow-work.active .flow-badge::before{
+  background:conic-gradient(from 0deg,transparent 0deg,#7C3AED 36deg,#C084FC 72deg,#FFFFFF 88deg,transparent 104deg,transparent 180deg,#2563EB 216deg,#38BDF8 252deg,#E0F2FE 268deg,transparent 284deg,transparent 360deg);
+}
 #flow-work.active .flow-badge svg path{animation:codePromptNudge 1.3s ease-in-out infinite}
 #flow-work.active .flow-badge svg line{animation:codeCursorBlink .85s steps(2,start) infinite}
 @keyframes codePromptNudge{0%,100%{transform:translateX(0)}40%{transform:translateX(1.4px)}60%{transform:translateX(1.4px)}}
@@ -587,7 +653,11 @@ html:not(.dark) .seam-dot{fill:var(--signal,var(--accent))}
   background:conic-gradient(from 0deg,transparent 0deg,color-mix(in srgb,var(--mint) 45%,transparent) 55deg,var(--mint) 110deg,#2DD4BF 140deg,#D1FAE5 154deg,transparent 172deg,transparent 360deg);
   animation:ringSpin 2.3s linear infinite;
 }
+html.dark #flow-review.active .flow-badge::before{
+  background:conic-gradient(from 0deg,transparent 0deg,#059669 40deg,#34D399 102deg,#5EEAD4 138deg,#FFFFFF 156deg,transparent 176deg,transparent 360deg);
+}
 .flow-badge svg .scan-beam{opacity:0;stroke:#2DD4BF;stroke-width:1.4}
+html.dark #flow-review.active .flow-badge svg .scan-beam{stroke:#5EEAD4;filter:drop-shadow(0 0 4px #2DD4BF)}
 #flow-review.active .flow-badge svg .scan-beam{animation:reviewScan 2.2s ease-in-out infinite}
 #flow-review.active .flow-badge svg .review-check{
   stroke-dasharray:14;stroke-dashoffset:0;
@@ -622,6 +692,15 @@ html:not(.dark) .seam-dot{fill:var(--signal,var(--accent))}
 
 /* Done */
 .flow-step.done{background:var(--bg-surface);border-color:color-mix(in srgb,var(--mint) 26%,transparent);color:var(--text-primary)}
+html.dark .flow-step.done{
+  background:radial-gradient(80% 120% at 14% 50%,rgba(16,185,129,.12),rgba(20,22,29,.88) 76%);
+  border-color:rgba(52,211,153,.28);
+}
+html.dark .flow-step.done .flow-badge{
+  background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.38);
+  box-shadow:0 0 12px -2px rgba(52,211,153,.35);
+}
+html.dark .flow-step.done .flow-badge::after{filter:drop-shadow(0 0 4px rgba(52,211,153,.6))}
 .flow-step.done .flow-badge{
   background:var(--mint-soft);color:var(--c-add);
   border-color:color-mix(in srgb,var(--mint) 32%,transparent);
@@ -681,6 +760,10 @@ html:not(.dark) .seam-dot{fill:var(--signal,var(--accent))}
   width:46%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),var(--warn),transparent);
   animation:trackReturn 1.25s cubic-bezier(.4,0,.2,1) infinite;
 }
+html.dark .flow-track{background:rgba(255,255,255,.08)}
+html.dark .flow-link.active .flow-track{box-shadow:0 0 10px rgba(56,189,248,.42)}
+html.dark .flow-link.done .flow-track{box-shadow:0 0 10px rgba(52,211,153,.38)}
+html.dark .flow-link.returning .flow-track{box-shadow:0 0 12px rgba(255,159,10,.45)}
 .flow-narration{
   margin:-8px 0 14px;padding:7px 14px;border-radius:12px;font-size:12.5px;
   color:var(--text-secondary);background:var(--bg-surface);border:1px solid var(--line);
@@ -1028,6 +1111,9 @@ aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-p
   backdrop-filter:saturate(160%) blur(14px);
   -webkit-backdrop-filter:saturate(160%) blur(14px);
 }
+html.dark :is(aside,.task-fields,.settings-block,.launch-block,.detail-head,.stage-panel,.result-actions,.log-panel,#help,#changes){
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),var(--shadow-card);
+}
 .cursor-glow{
   position:fixed;left:-240px;top:-240px;width:480px;height:480px;z-index:9999;pointer-events:none;opacity:0;
   --cursor-x:-999px;--cursor-y:-999px;
@@ -1071,7 +1157,7 @@ aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-p
 <header class="topbar"><div class="topbar-inner">
   <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6H7v24h7L26 18 14 6Z" stroke="#58e6ca"/><path d="M23 6l10 12-10 12" stroke="#89aefc"/></svg>DuoRun<span>双 AI 桌面编程协作台</span></div>
   <div class="top-right">
-    <span class="badge" id="ver">本机控制台 · v1.5.16</span>
+    <span class="badge" id="ver">本机控制台 · v1.5.17</span>
     <button type="button" id="cmd-open" class="kbd-btn" title="快捷命令面板 (Ctrl+K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg>Ctrl+K</button>
     <div id="theme-switch" class="segmented" role="radiogroup" aria-label="外观模式">
       <button type="button" role="radio" data-theme="light" aria-checked="true" data-selected="true">浅色</button>
