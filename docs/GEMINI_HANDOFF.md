@@ -1,8 +1,12 @@
-# Gemini 交接 · DuoRun 1.5.12
+# Gemini 交接 · DuoRun 1.5.13
 
-先读 [AGENTS.md](../AGENTS.md) 和 [操作说明](../README.txt)。当前基线为 `v1.5.12`，Windows 自动同步（`DuoRunAutoSync`）保持暂停。下一个补丁版为 `1.5.13`。
+先读 [AGENTS.md](../AGENTS.md) 和 [操作说明](../README.txt)。当前基线为 `v1.5.13`，Windows 自动同步（`DuoRunAutoSync`）保持暂停。下一个补丁版为 `1.5.14`。
 
-## 本次已发布改动（v1.5.12）
+## 本次已发布改动（v1.5.13）
+
+- 重设计顶部三阶段协作流程条的 `.flow-badge` 与 `.flow-tag`：改用柔和光学玻璃徽标 + `@property --conn-angle` 贴边流光（消除原方形 `ringSpin` 旋转抖动与彩虹色违和感），重绘统一 1.75px 笔画的方案规划（层叠架构）/ 开发与测试（终端提示符）/ 独立审查（盾牌勾选）矢量图标，并统一完成态与进行态标签视觉语言。
+
+## 此前已发布改动（v1.5.12）
 
 - 侧栏「本机连接」额度 UI 拆分为 `5h` 与 `周` 两条独立并排进度条（`.quota-grid` + `renderQuotaDual`），各自独立着色并附带重置时间悬停提示；离线或异常时自动合并为单栏状态展示。
 
