@@ -39,7 +39,18 @@ function initTheme(){
   try{saved=globalThis.localStorage?.getItem(THEME_KEY)||'light'}catch{}
   applyTheme(saved);
   const sw=$('theme-switch');
-  for(const btn of sw?.children||[])btn.onclick=e=>applyTheme(btn.dataset?.theme,e);
+  const btns=[...(sw?.children||[])];
+  btns.forEach((btn,idx)=>{
+    btn.onclick=e=>applyTheme(btn.dataset?.theme,e);
+    btn.onkeydown=e=>{
+      let next=-1;
+      if(e.key==='ArrowRight'||e.key==='ArrowDown')next=(idx+1)%btns.length;
+      else if(e.key==='ArrowLeft'||e.key==='ArrowUp')next=(idx-1+btns.length)%btns.length;
+      else if(e.key==='Home')next=0;
+      else if(e.key==='End')next=btns.length-1;
+      if(next>=0){e.preventDefault();applyTheme(btns[next].dataset?.theme);btns[next].focus?.()}
+    };
+  });
   globalThis.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change',()=>{
     if(themeMode==='auto')applyTheme('auto');
   });
@@ -52,8 +63,15 @@ function node(tag,txt,cls){
   return el;
 }
 
+function syncPresetState(activeKey=''){
+  for(const btn of $('preset-bar')?.children||[]){
+    btn.setAttribute?.('aria-pressed',String(!!activeKey&&btn.dataset?.preset===activeKey));
+  }
+}
 function updateCharCount(){
-  $('char-count').textContent=$('task').value.length+' / 3000';
+  const len=$('task').value.length,el=$('char-count');
+  el.textContent=len+' / 3000';
+  el.className=len>=2950?'danger':len>=2700?'warn':'';
 }
 
 function syncRefMode(s){
@@ -110,7 +128,15 @@ async function loadSourceBrowser(relDir=''){
     for(const e of data.entries||[]){
       const row=node('div','','src-item');
       if(e.isDir){
-        const btn=node('button','📁 '+e.name,'src-dir-btn');btn.type='button';
+        const btn=node('button','','src-dir-btn');btn.type='button';
+        if(typeof document.createElementNS==='function'){
+          const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+          svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+          const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+          p.setAttribute('d','M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z');
+          svg.append(p);btn.append(svg);
+        }
+        btn.append(node('span',e.name));
         btn.onclick=()=>loadSourceBrowser(e.rel);
         row.append(btn);
       }else{
@@ -467,39 +493,50 @@ const PRESETS={
   bug:'定位以下问题的根本原因并实施最小化修复，同时补充回归测试防止复发：',
   audit:'仅执行只读代码审查（不修改业务代码），输出结构化问题清单（按严重程度分级）、测试覆盖评估及可执行改进建议。'
 };
-let paletteIdx=0,paletteItems=[];
-function closePalette(){
+let paletteIdx=0,paletteItems=[],paletteTrigger=null;
+function closePalette(refocus=true){
   const p=$('cmd-palette');
   if(p)p.hidden=true;
+  if(refocus&&paletteTrigger){const t=paletteTrigger;paletteTrigger=null;t.focus?.({preventScroll:true})}
+  else paletteTrigger=null;
 }
 function drawPalette(q=''){
   const list=$('cmd-list');
   if(!list)return;
   const term=q.trim().toLowerCase();
   const base=[
-    {label:'＋ 新建任务',hint:'Ctrl+N',run:()=>$('new-job')?.click()},
-    {label:'▶ 运行模拟演示',hint:'离线体验',run:()=>$('demo')?.click()},
-    {label:'↻ 重新检测本机 CLI',hint:'agy / codex',run:()=>$('detect')?.click()},
-    {label:'⚡ 刷新本机额度',hint:'usage / 会话',run:()=>loadQuota(true)},
-    {label:'☀ 切换浅色外观',hint:'iOS Light',run:()=>applyTheme('light')},
-    {label:'☾ 切换深色外观',hint:'iOS Dark',run:()=>applyTheme('dark')},
-    {label:'◐ 外观跟随系统',hint:'Auto',run:()=>applyTheme('auto')},
+    {label:'新建任务',hint:'Ctrl+N',run:()=>$('new-job')?.click()},
+    {label:'运行模拟演示',hint:'离线体验',run:()=>$('demo')?.click()},
+    {label:'重新检测本机 CLI',hint:'agy / codex',run:()=>$('detect')?.click()},
+    {label:'刷新本机额度',hint:'usage / 会话',run:()=>loadQuota(true)},
+    {label:'切换浅色外观',hint:'Light',run:()=>applyTheme('light')},
+    {label:'切换深色外观',hint:'Dark',run:()=>applyTheme('dark')},
+    {label:'外观跟随系统',hint:'Auto',run:()=>applyTheme('auto')},
     ...lastJobs.slice(0,8).map(j=>({label:'任务 · '+j.title,hint:j.phase,run:()=>{selected=j.id;$('detail').hidden=true;api('state',{id:j.id})}}))
   ];
   paletteItems=term?base.filter(x=>x.label.toLowerCase().includes(term)||x.hint.toLowerCase().includes(term)):base;
   if(paletteIdx>=paletteItems.length)paletteIdx=0;
   list.replaceChildren();
+  if(!paletteItems.length){
+    list.append(node('div','未找到匹配的命令或任务','cmd-empty'));
+    return;
+  }
   paletteItems.forEach((it,idx)=>{
-    const btn=node('button','','cmd-item'+(idx===paletteIdx?' selected':''));
+    const selectedItem=idx===paletteIdx;
+    const btn=node('button','','cmd-item'+(selectedItem?' selected':''));
     btn.type='button';
+    btn.setAttribute?.('role','option');
+    btn.setAttribute?.('aria-selected',String(selectedItem));
     btn.append(node('span',it.label),node('small',it.hint));
-    btn.onclick=()=>{closePalette();it.run()};
+    btn.onclick=()=>{closePalette(false);it.run()};
     list.append(btn);
+    if(selectedItem)btn.scrollIntoView?.({block:'nearest'});
   });
 }
 function openPalette(){
   const p=$('cmd-palette'),inp=$('cmd-input');
   if(!p||!inp)return;
+  paletteTrigger=document.activeElement||$('cmd-open');
   paletteIdx=0;inp.value='';p.hidden=false;drawPalette('');inp.focus();
 }
 function renderConnections(s){
@@ -785,9 +822,9 @@ async function api(action,body={}){
   }finally{if(action!=='state')pending=false}
 }
 
-$('new-job').onclick=()=>{if(pending)return;compose();$('source').value='';$('task').value='';updateCharCount();$('task').focus()};
+$('new-job').onclick=()=>{if(pending)return;compose();$('source').value='';$('task').value='';syncPresetState('');updateCharCount();$('task').focus()};
 $('resume').onclick=()=>api('resume');
-$('task').oninput=updateCharCount;
+$('task').oninput=()=>{syncPresetState('');updateCharCount()};
 $('source').oninput=()=>{$('confirm').checked=false};
 $('source').onchange=()=>{$('source').value=cleanPath($('source').value)};
 if($('source-mode'))$('source-mode').onchange=()=>syncRefMode();
@@ -796,6 +833,7 @@ if($('title-toggle'))$('title-toggle').onclick=()=>{titleExpanded=!titleExpanded
 $('rounds').onchange=()=>$('budget').textContent='最多 '+(3+2*Number($('rounds').value))+' 次 CLI';
 $('example').onclick=()=>{
   $('task').value='创建一个离线中文温度换算网页，支持摄氏度和华氏度互转。使用原生 HTML、CSS 和 JavaScript，不安装依赖。用 Node.js 内置测试验证 0、100、-40 摄氏度及非法输入。';
+  syncPresetState('');
   updateCharCount();
 };
 $('use-last').onclick=()=>useProjectAsSource(currentProjectDir);
@@ -821,6 +859,7 @@ for(const btn of $('preset-bar')?.children||[]){
     const k=btn.dataset?.preset;
     if(!PRESETS[k])return;
     $('task').value=PRESETS[k];
+    syncPresetState(k);
     updateCharCount();
     if(k==='ml'&&cleanPath($('source').value)&&$('source-mode')&&!$('source-mode').children?.[1]?.disabled){
       $('source-mode').value='reference';
@@ -837,7 +876,7 @@ if($('cmd-input')){
     if(e.key==='Escape'){e.preventDefault();closePalette()}
     else if(e.key==='ArrowDown'){e.preventDefault();if(paletteItems.length){paletteIdx=(paletteIdx+1)%paletteItems.length;drawPalette($('cmd-input').value)}}
     else if(e.key==='ArrowUp'){e.preventDefault();if(paletteItems.length){paletteIdx=(paletteIdx-1+paletteItems.length)%paletteItems.length;drawPalette($('cmd-input').value)}}
-    else if(e.key==='Enter'&&paletteItems[paletteIdx]){e.preventDefault();const fn=paletteItems[paletteIdx].run;closePalette();fn()}
+    else if(e.key==='Enter'&&paletteItems[paletteIdx]){e.preventDefault();const fn=paletteItems[paletteIdx].run;closePalette(false);fn()}
   };
 }
 document.addEventListener?.('keydown',e=>{

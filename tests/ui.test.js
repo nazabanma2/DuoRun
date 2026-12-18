@@ -429,3 +429,37 @@ test('Markdown 渲染、命令失败计数折叠、返修回传旁白、预设�
     context.requestAnimationFrame=origRaf;
   }
 });
+
+test('UI/UX 可访问性与交互反馈：焦点偏移、预设态、字数阈值、命令面板空态与焦点还原',async()=>{
+  assert.match(html,/html\{scroll-padding-top:84px\}/);
+  assert.match(html,/--text-muted:#636366/);
+  assert.match(html,/--indigo-text:#9E9CFF/);
+  assert.match(html,/<label for="task">任务目标<\/label>/);
+  assert.doesNotMatch(code,/📁/);
+  const {el,context}=await client();
+  const presetBtns=['dev','ml'].map(k=>{
+    const attrs={};
+    return {dataset:{preset:k},attrs,setAttribute(a,v){attrs[a]=v}};
+  });
+  el['preset-bar'].children=presetBtns;
+  context.syncPresetState('ml');
+  assert.equal(presetBtns[0].attrs['aria-pressed'],'false');
+  assert.equal(presetBtns[1].attrs['aria-pressed'],'true');
+  el.task.value='a'.repeat(2750);
+  el.task.oninput();
+  assert.equal(presetBtns[1].attrs['aria-pressed'],'false');
+  assert.equal(el['char-count'].className,'warn');
+  el.task.value='a'.repeat(2960);
+  context.updateCharCount();
+  assert.equal(el['char-count'].className,'danger');
+  let restored=false;
+  const trigger={focus(){restored=true}};
+  context.document.activeElement=trigger;
+  context.openPalette();
+  context.drawPalette('不存在的命令关键字xyz');
+  assert.equal(el['cmd-list'].children.length,1);
+  assert.equal(el['cmd-list'].children[0].className,'cmd-empty');
+  context.closePalette();
+  assert.equal(el['cmd-palette'].hidden,true);
+  assert.equal(restored,true);
+});
