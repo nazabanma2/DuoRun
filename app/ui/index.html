@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.5.15 · 双 AI 协作台</title>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.5.16 · 双 AI 协作台</title>
 <style>
 /* Native iOS-inspired ports from BoardUI 8190cb4 — see BOARDUI.md and BOARDUI-LICENSE.txt. */
 @property --conn-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
@@ -537,37 +537,86 @@ html:not(.dark) .seam-dot{fill:var(--signal,var(--accent))}
   transition:background-color .22s ease,color .22s ease,border-color .22s ease;
 }
 
-/* Active (Refined Optical Glass Badge + Dual-Comet Sweeping Perimeter Rim Light) */
+/* Active (Stage-Specific Semantic Color + GPU Concentric Rim Light + Icon Choreography) */
+#flow-plan{--step-accent:var(--accent);--step-text:var(--accent-text);--step-soft:var(--accent-soft)}
+#flow-work{--step-accent:var(--indigo);--step-text:var(--indigo-text);--step-soft:var(--indigo-soft)}
+#flow-review{--step-accent:var(--mint);--step-text:var(--c-add);--step-soft:var(--mint-soft)}
 .flow-step.active{
-  background:var(--bg-selected);border-color:color-mix(in srgb,var(--accent) 32%,transparent);color:var(--text-primary);
-  box-shadow:0 4px 16px -4px var(--accent-soft);
+  background:color-mix(in srgb,var(--step-accent,var(--accent)) 10%,var(--bg-surface));
+  border-color:color-mix(in srgb,var(--step-accent,var(--accent)) 32%,transparent);
+  color:var(--text-primary);
+  box-shadow:0 4px 16px -4px var(--step-soft,var(--accent-soft));
 }
 .flow-step.active .flow-badge{
-  background:var(--bg-surface);color:var(--accent-text);border:0;
-  box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 18%,transparent),0 3px 14px -2px color-mix(in srgb,var(--accent) 34%,transparent);
+  background:var(--bg-surface);color:var(--step-text,var(--accent-text));border:0;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--step-accent,var(--accent)) 20%,transparent),0 3px 14px -2px color-mix(in srgb,var(--step-accent,var(--accent)) 34%,transparent);
 }
 .flow-step.active .flow-badge::before{
   content:"";position:absolute;inset:-50%;z-index:0;pointer-events:none;
-  background:conic-gradient(from 0deg,transparent 0deg,var(--accent) 42deg,#38BDF8 74deg,#E0F2FE 88deg,transparent 104deg,transparent 180deg,color-mix(in srgb,var(--indigo) 85%,var(--accent)) 222deg,#60A5FA 254deg,transparent 282deg,transparent 360deg);
-  animation:ringSpin 2.2s linear infinite;
+  animation:ringSpin 2.4s linear infinite;
 }
 .flow-step.active .flow-badge::after{
   content:"";position:absolute;inset:2px;z-index:1;border-radius:9px;pointer-events:none;
-  background:radial-gradient(120% 100% at 50% 0%,color-mix(in srgb,var(--accent) 15%,var(--bg-surface)) 0%,var(--bg-surface) 82%);
+  background:radial-gradient(120% 100% at 50% 0%,color-mix(in srgb,var(--step-accent,var(--accent)) 16%,var(--bg-surface)) 0%,var(--bg-surface) 82%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
 }
+/* 1. Plan: Blueprint compass orbit + layered architecture levitation */
+#flow-plan.active .flow-badge::before{
+  background:conic-gradient(from 0deg,transparent 0deg,color-mix(in srgb,var(--accent) 40%,transparent) 40deg,var(--accent) 105deg,#38BDF8 150deg,#E0F2FE 170deg,transparent 192deg,transparent 360deg);
+  animation:ringSpin 2.6s linear infinite;
+}
+#flow-plan.active .flow-badge svg path:nth-child(1){animation:planLayerTop 2s ease-in-out infinite}
+#flow-plan.active .flow-badge svg path:nth-child(2){animation:planLayerMid 2s ease-in-out infinite}
+#flow-plan.active .flow-badge svg path:nth-child(3){animation:planLayerBot 2s ease-in-out infinite}
+@keyframes planLayerTop{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.8px)}}
+@keyframes planLayerMid{0%,100%{transform:translateY(0);opacity:.78}50%{transform:translateY(-.6px);opacity:1}}
+@keyframes planLayerBot{0%,100%{transform:translateY(0);opacity:.55}50%{transform:translateY(.8px);opacity:.95}}
+
+/* 2. Work: High-speed dual-comet execution flow + live terminal prompt & cursor */
+#flow-work.active .flow-badge::before{
+  background:conic-gradient(from 0deg,transparent 0deg,#8B5CF6 40deg,#38BDF8 74deg,#EDE9FE 88deg,transparent 104deg,transparent 180deg,var(--indigo) 220deg,#60A5FA 254deg,transparent 282deg,transparent 360deg);
+  animation:ringSpin 1.75s linear infinite;
+}
+#flow-work.active .flow-badge svg path{animation:codePromptNudge 1.3s ease-in-out infinite}
+#flow-work.active .flow-badge svg line{animation:codeCursorBlink .85s steps(2,start) infinite}
+@keyframes codePromptNudge{0%,100%{transform:translateX(0)}40%{transform:translateX(1.4px)}60%{transform:translateX(1.4px)}}
+@keyframes codeCursorBlink{0%,49%{opacity:1}50%,100%{opacity:.12}}
+
+/* 3. Review: Emerald verification radar sweep + laser scan & check trace */
+#flow-review.active .flow-badge::before{
+  background:conic-gradient(from 0deg,transparent 0deg,color-mix(in srgb,var(--mint) 45%,transparent) 55deg,var(--mint) 110deg,#2DD4BF 140deg,#D1FAE5 154deg,transparent 172deg,transparent 360deg);
+  animation:ringSpin 2.3s linear infinite;
+}
+.flow-badge svg .scan-beam{opacity:0;stroke:#2DD4BF;stroke-width:1.4}
+#flow-review.active .flow-badge svg .scan-beam{animation:reviewScan 2.2s ease-in-out infinite}
+#flow-review.active .flow-badge svg .review-check{
+  stroke-dasharray:14;stroke-dashoffset:0;
+  animation:reviewCheckTrace 2.2s ease-in-out infinite;
+}
+@keyframes reviewScan{
+  0%{transform:translateY(0);opacity:0}
+  18%{opacity:.9}
+  72%{transform:translateY(10.5px);opacity:.85}
+  88%,100%{transform:translateY(11px);opacity:0}
+}
+@keyframes reviewCheckTrace{
+  0%,15%{stroke-dashoffset:14;opacity:.35}
+  58%,85%{stroke-dashoffset:0;opacity:1}
+  100%{stroke-dashoffset:0;opacity:.75}
+}
+
 .flow-step.active .flow-copy b{
-  background-image:linear-gradient(100deg,var(--text-primary) 18%,var(--accent-text) 50%,var(--text-primary) 82%);
+  background-image:linear-gradient(100deg,var(--text-primary) 18%,var(--step-text,var(--accent-text)) 50%,var(--text-primary) 82%);
   background-size:240% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;
   animation:shimmer 2.8s linear infinite;
 }
 .flow-step.active .flow-tag{
-  background:var(--accent-soft);color:var(--accent-text);
-  border-color:color-mix(in srgb,var(--accent) 30%,transparent);
+  background:var(--step-soft,var(--accent-soft));color:var(--step-text,var(--accent-text));
+  border-color:color-mix(in srgb,var(--step-accent,var(--accent)) 30%,transparent);
 }
 .flow-step.active .flow-tag::before{
-  content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);
-  box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 24%,transparent);
+  content:"";width:6px;height:6px;border-radius:50%;background:var(--step-accent,var(--accent));
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--step-accent,var(--accent)) 24%,transparent);
   animation:stageDotPulse 1.8s ease-in-out infinite;
 }
 
@@ -1022,7 +1071,7 @@ aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-p
 <header class="topbar"><div class="topbar-inner">
   <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6H7v24h7L26 18 14 6Z" stroke="#58e6ca"/><path d="M23 6l10 12-10 12" stroke="#89aefc"/></svg>DuoRun<span>双 AI 桌面编程协作台</span></div>
   <div class="top-right">
-    <span class="badge" id="ver">本机控制台 · v1.5.15</span>
+    <span class="badge" id="ver">本机控制台 · v1.5.16</span>
     <button type="button" id="cmd-open" class="kbd-btn" title="快捷命令面板 (Ctrl+K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg>Ctrl+K</button>
     <div id="theme-switch" class="segmented" role="radiogroup" aria-label="外观模式">
       <button type="button" role="radio" data-theme="light" aria-checked="true" data-selected="true">浅色</button>
@@ -1086,7 +1135,7 @@ aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-p
       <li class="flow-link" id="flow-link-1" aria-hidden="true"><span class="flow-track"><span class="flow-fill"></span><span class="flow-spark"></span></span></li>
       <li class="flow-step" id="flow-work"><span class="flow-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M8 10l2.6 2.2L8 14.4"/><line x1="12.5" y1="14.4" x2="16" y2="14.4"/></svg></span><div class="flow-copy"><b>开发与测试</b><small>Codex</small></div><span class="flow-tag" id="flow-work-tag">待开始</span></li>
       <li class="flow-link" id="flow-link-2" aria-hidden="true"><span class="flow-track"><span class="flow-fill"></span><span class="flow-spark"></span></span></li>
-      <li class="flow-step" id="flow-review"><span class="flow-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5l7 2.8v5.2c0 4.3-2.9 8-7 9.5-4.1-1.5-7-5.2-7-9.5V6.3l7-2.8z"/><path d="M9.2 12.2l2 2 3.8-4"/></svg></span><div class="flow-copy"><b>独立审查</b><small>Antigravity</small></div><span class="flow-tag" id="flow-review-tag">待开始</span></li>
+      <li class="flow-step" id="flow-review"><span class="flow-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5l7 2.8v5.2c0 4.3-2.9 8-7 9.5-4.1-1.5-7-5.2-7-9.5V6.3l7-2.8z"/><line class="scan-beam" x1="7.2" y1="6.8" x2="16.8" y2="6.8"/><path class="review-check" d="M9.2 12.2l2 2 3.8-4"/></svg></span><div class="flow-copy"><b>独立审查</b><small>Antigravity</small></div><span class="flow-tag" id="flow-review-tag">待开始</span></li>
     </ol>
     <p id="flow-narration" class="flow-narration" role="status" aria-live="polite"></p>
     <div id="purge-status" role="status"></div>

@@ -1,8 +1,12 @@
-# Gemini 交接 · DuoRun 1.5.15
+# Gemini 交接 · DuoRun 1.5.16
 
-先读 [AGENTS.md](../AGENTS.md) 和 [操作说明](../README.txt)。当前基线为 `v1.5.15`，Windows 自动同步（`DuoRunAutoSync`）保持暂停。下一个补丁版为 `1.5.16`。
+先读 [AGENTS.md](../AGENTS.md) 和 [操作说明](../README.txt)。当前基线为 `v1.5.16`，Windows 自动同步（`DuoRunAutoSync`）保持暂停。下一个补丁版为 `1.5.17`。
 
-## 本次已发布改动（v1.5.15）
+## 本次已发布改动（v1.5.16）
+
+- 为顶部「方案规划 / 开发与测试 / 独立审查」三阶段定制各自独立的语义色板、流光边框速度与 SVG 图标微动效：规划为蓝青罗盘流光 + 叠层悬浮，开发为紫蓝双彗星高速流光 + 终端提示符/光标闪烁，审查为翡翠雷达流光 + 盾牌激光纵扫与勾选描边。
+
+## 此前已发布改动（v1.5.15）
 
 - 修复任务状态栏阶段徽标边框动效在 Windows `MinAnimate=0` 环境下静止不动的问题：改用 `overflow: hidden` + GPU `ringSpin` 同心内盖板流光环，并从 `prefers-reduced-motion: reduce` 的 `animation: none` 列表中移除阶段徽标边框动画。
 
