@@ -59,7 +59,44 @@ export function parseMarkdownBlocks(text) {
   return blocks;
 }
 
-const INLINE_RE = /(\x60[^\x60]+\x60|\*\*[^*]+\*\*|~~[^~]+~~|\*[^*\n]+\*|\[[^\]\n]+\]\(https?:\/\/[^)\s]+\))/g;
+const INLINE_RE = /(\x60[^\x60]+\x60|\*\*[^*\n]+\*\*|~~[^~\n]+~~|\*[^*\n]+\*|\[[^\]\n]+\]\((?:https?|file):\/\/[^)\s]+\))/g;
+
+function formatLocalPath(rawUrl) {
+  let pathStr = String(rawUrl || '').replace(/^file:\/\/\//i, '');
+  if (!/^[a-zA-Z]:[\\/]/.test(pathStr) && /^file:\/\//i.test(rawUrl)) {
+    pathStr = '/' + String(rawUrl).replace(/^file:\/+/i, '');
+  }
+  try { return decodeURIComponent(pathStr); } catch { return pathStr; }
+}
+
+function filePill(doc, label, rawUrl) {
+  const localPath = formatLocalPath(rawUrl);
+  const btn = doc.createElement('button');
+  btn.type = 'button';
+  btn.className = 'md-file-ref';
+  const defaultTitle = '本地路径：' + localPath + '（点击复制路径）';
+  btn.title = defaultTitle;
+  btn.setAttribute('aria-label', '复制路径 ' + localPath);
+  const glyph = icon(doc, ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5']);
+  glyph.setAttribute('class', 'md-file-icon');
+  const txt = doc.createElement('span');
+  txt.textContent = label;
+  btn.append(glyph, txt);
+  btn.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(localPath);
+      btn.classList.add('is-copied');
+      btn.title = '已复制：' + localPath;
+    } catch {
+      btn.title = localPath;
+    }
+    setTimeout(() => {
+      btn.classList.remove('is-copied');
+      btn.title = defaultTitle;
+    }, 1400);
+  };
+  return btn;
+}
 
 export function renderMarkdown(doc, text) {
   function el(tag, value) {
@@ -67,26 +104,29 @@ export function renderMarkdown(doc, text) {
     if (value !== undefined) node.textContent = value;
     return node;
   }
-  function inline(tag, str) {
+  function inline(tag, str, depth = 0) {
     const node = el(tag);
     for (const part of String(str).split(INLINE_RE)) {
       if (!part) continue;
       if (/^\x60.+\x60$/.test(part)) {
         node.append(el('code', part.slice(1, -1)));
-      } else if (/^\*\*.+\*\*$/.test(part)) {
-        node.append(el('strong', part.slice(2, -2)));
-      } else if (/^~~.+~~$/.test(part)) {
-        node.append(el('del', part.slice(2, -2)));
-      } else if (/^\*[^*]+\*$/.test(part)) {
-        node.append(el('em', part.slice(1, -1)));
+      } else if (depth < 3 && /^\*\*[^*\n]+\*\*$/.test(part)) {
+        node.append(inline('strong', part.slice(2, -2), depth + 1));
+      } else if (depth < 3 && /^~~[^~\n]+~~$/.test(part)) {
+        node.append(inline('del', part.slice(2, -2), depth + 1));
+      } else if (depth < 3 && /^\*[^*\n]+\*$/.test(part)) {
+        node.append(inline('em', part.slice(1, -1), depth + 1));
       } else {
-        const link = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
-        if (link) {
-          const a = el('a', link[1]);
-          a.href = link[2];
+        const webLink = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
+        const fileLink = !webLink && part.match(/^\[([^\]]+)\]\((file:\/\/[^)\s]+)\)$/i);
+        if (webLink) {
+          const a = el('a', webLink[1]);
+          a.href = webLink[2];
           a.target = '_blank';
           a.rel = 'noopener noreferrer';
           node.append(a);
+        } else if (fileLink) {
+          node.append(filePill(doc, fileLink[1], fileLink[2]));
         } else {
           node.append(doc.createTextNode(part));
         }

@@ -19,6 +19,38 @@ test('markdown parser treats HTML/script tags as literal text and parses fenced 
   assert.equal(extended[2].type, 'paragraph');
 });
 
+test('renderMarkdown collapses file:/// links (including nested inside bold) into compact file pills and blocks unsafe schemes', async () => {
+  const { renderMarkdown } = await import(pathToFileURL(path.resolve('app/ui/modules/markdown.js')).href);
+  function makeNode(tag) {
+    const el = {
+      tag, className: '', title: '', textContent: '', attrs: {}, children: [],
+      setAttribute(k, v) { this.attrs[k] = v; },
+      append(...nodes) { this.children.push(...nodes); },
+    };
+    return el;
+  }
+  const fakeDoc = {
+    createElement: makeNode,
+    createElementNS: (_, tag) => makeNode(tag),
+    createTextNode: text => ({ text }),
+  };
+  const collectText = n => (n.text || n.textContent || '') + (n.children || []).map(collectText).join('');
+  const findAll = (n, pred, out = []) => {
+    if (pred(n)) out.push(n);
+    for (const c of n.children || []) findAll(c, pred, out);
+    return out;
+  };
+  const md = '- **[design](file:///C:/Work/.agents/skills/design/SKILL.md)**：综合设计技能\n- [bad](javascript:alert(1))';
+  const root = renderMarkdown(fakeDoc, md);
+  const pills = findAll(root, n => n.className === 'md-file-ref');
+  assert.equal(pills.length, 1);
+  assert.equal(collectText(pills[0]), 'design');
+  assert.match(pills[0].title, /C:\/Work\/\.agents\/skills\/design\/SKILL\.md/);
+  assert.doesNotMatch(collectText(root), /file:\/\/\//);
+  const anchors = findAll(root, n => n.tag === 'a');
+  assert.equal(anchors.length, 0);
+});
+
 test('parseUnifiedDiff computes exact old/new line numbers for hunks, additions, and deletions', async () => {
   const { parseUnifiedDiff } = await import(pathToFileURL(path.resolve('app/ui/modules/diff-drawer.js')).href);
   const lines = parseUnifiedDiff('@@ -10,2 +10,3 @@\n keep\n-old\n+new1\n+new2\n');
