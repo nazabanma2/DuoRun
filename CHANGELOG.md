@@ -4,6 +4,14 @@
 
 ---
 
+## [1.5.18] - 2026-12-18
+
+- **修复深色模式下阶段标题出现蓝白矩形色块及部分动效静止的问题**：
+  - 修复 `@media(prefers-reduced-motion: reduce)` 中 `background: none` 重置 `background-clip: text` 导致深色模式下 `html.dark .flow-step.active .flow-copy b` 的渐变流光被渲染成实心矩形色块的问题。
+  - 在 Windows `MinAnimate=0` 环境下解除对阶段标题流光、进行中状态点呼吸与连接轨流光粒子（`.flow-spark`）的动画屏蔽，确保深浅色模式下全部阶段动效完整呈现。
+
+---
+
 ## [1.5.17] - 2026-12-18
 
 - **打造深浅双主题差异化视觉与动效体系（浅色晨曦陶瓷 × 深色黑曜光学）**：

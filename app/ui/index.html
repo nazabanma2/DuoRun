@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.5.17 · 双 AI 协作台</title>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v1.5.18 · 双 AI 协作台</title>
 <style>
 /* Native iOS-inspired ports from BoardUI 8190cb4 — see BOARDUI.md and BOARDUI-LICENSE.txt. */
 @property --conn-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
@@ -607,6 +607,7 @@ html.dark .flow-step.active .flow-badge svg{
 }
 html.dark .flow-step.active .flow-copy b{
   background-image:linear-gradient(100deg,#F5F5F7 15%,var(--dark-glow) 50%,#F5F5F7 85%);
+  background-size:240% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;
 }
 html.dark .flow-step.active .flow-tag{
   background:color-mix(in srgb,var(--dark-glow) 16%,rgba(13,15,21,.75));
@@ -1145,8 +1146,7 @@ aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-p
     animation:relaySoft 2.6s ease-in-out infinite alternate;
   }
   @keyframes relaySoft{from{opacity:.22}to{opacity:.95}}
-  .event,aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-panel,.log-panel,:is(.badge,.board-chip.mode,#new-job,#start)::before,.pulse,.agent-progress-loading-text,.job-actions:not([hidden]),.flow-step.active .flow-copy b,.flow-step.active .flow-tag::before,.flow-step.done .flow-badge::after,.flow-spark{animation:none}
-  .flow-step.active .flow-copy b{color:var(--text-primary);background:none}
+  .event,aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-panel,.log-panel,:is(.badge,.board-chip.mode,#new-job,#start)::before,.pulse,.agent-progress-loading-text,.job-actions:not([hidden]){animation:none}
   button,#stage-fill,.board-switch,.board-switch::after,.workspace select,.segmented button,.flow-step,.flow-badge,.flow-fill{transition:none}
 }
 </style></head>
@@ -1157,7 +1157,7 @@ aside,.workflow,.task-fields,.settings-block,.launch-block,.detail-head,.stage-p
 <header class="topbar"><div class="topbar-inner">
   <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6H7v24h7L26 18 14 6Z" stroke="#58e6ca"/><path d="M23 6l10 12-10 12" stroke="#89aefc"/></svg>DuoRun<span>双 AI 桌面编程协作台</span></div>
   <div class="top-right">
-    <span class="badge" id="ver">本机控制台 · v1.5.17</span>
+    <span class="badge" id="ver">本机控制台 · v1.5.18</span>
     <button type="button" id="cmd-open" class="kbd-btn" title="快捷命令面板 (Ctrl+K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg>Ctrl+K</button>
     <div id="theme-switch" class="segmented" role="radiogroup" aria-label="外观模式">
       <button type="button" role="radio" data-theme="light" aria-checked="true" data-selected="true">浅色</button>

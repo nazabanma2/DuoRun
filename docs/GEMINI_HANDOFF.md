@@ -1,8 +1,12 @@
-# Gemini 交接 · DuoRun 1.5.17
+# Gemini 交接 · DuoRun 1.5.18
 
-先读 [AGENTS.md](../AGENTS.md) 和 [操作说明](../README.txt)。当前基线为 `v1.5.17`，Windows 自动同步（`DuoRunAutoSync`）保持暂停。下一个补丁版为 `1.5.18`。
+先读 [AGENTS.md](../AGENTS.md) 和 [操作说明](../README.txt)。当前基线为 `v1.5.18`，Windows 自动同步（`DuoRunAutoSync`）保持暂停。下一个补丁版为 `1.5.19`。
 
-## 本次已发布改动（v1.5.17）
+## 本次已发布改动（v1.5.18）
+
+- 修复 Windows `MinAnimate=0` + 深色模式下 `.flow-step.active .flow-copy b` 因 `background: none` 重置 `background-clip: text` 出现白蓝矩形色块的问题，并解除流程条标题流光、状态点呼吸与连接轨流光粒子的动画冻结。
+
+## 此前已发布改动（v1.5.17）
 
 - 深化浅/深双主题差异化设计：浅色保持清透陶瓷风格，深色升级为黑曜自发光光学体系（深黑曜聚光卡片 + `darkCardSheen` 玻璃扫光、高亮白尖流光徽标与外缘霓虹辉光、矢量图标/激光线自发光、光纤辉光连接轨及全局卡片顶边高光脊）。
 
