@@ -41,6 +41,10 @@ test('任务中心随文档滚动，长历史局部滚动，实时预览不重�
   assert.match(html,/#jobs\{[^}]*max-height:[^}]*overflow:auto/);
   assert.match(html,/@keyframes relayTravel/);
   assert.match(html,/@media\(prefers-reduced-motion:reduce\)[\s\S]*animation:relaySoft/);
+  assert.match(html,/class="seam-svg" viewBox="0 0 238 36"/);
+  assert.match(html,/id="seamStreamGrad" gradientUnits="userSpaceOnUse"/);
+  assert.match(html,/class="seam-node"/);
+  assert.doesNotMatch(html,/seam-bus|seam-telemetry|seam-wave/);
   const {context,el}=await client();
   const s={...idle,running:true,events:[{who:'codex',phase:'开发',text:'记录',commands:[{command:'npm test',code:0}]}],live:{who:'agy',phase:'审查',status:'检查'}};
   context.render(s);
