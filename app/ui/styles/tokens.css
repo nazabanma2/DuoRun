@@ -1,0 +1,198 @@
+/* Native iOS-inspired ports from BoardUI 8190cb4 — see BOARDUI.md and BOARDUI-LICENSE.txt. */
+@property --conn-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
+:root{
+  color-scheme:light;
+  --bg-canvas:#F2F2F7;
+  --bg-surface:#FFFFFF;
+  --bg-secondary:#F5F5F7;
+  --bg-tertiary:#E9E9EE;
+  --bg-glass:rgba(255,255,255,.78);
+  --bg-card-glass:rgba(255,255,255,.84);
+  --spot-color:rgba(0,122,255,.14);
+  --bg-popover:rgba(255,255,255,.92);
+  --bg-input:#F5F5F7;
+  --bg-code:#F2F4F8;
+  --bg-launch:linear-gradient(180deg,#FFFFFF,#F7FAFF);
+  --bg-workflow:#E9E9EE;
+  --bg-workflow-active:#FFFFFF;
+  --bg-selected:#EBF3FF;
+  --bg-hover:rgba(120,120,128,.09);
+  --bg-notice:#FFF8EB;
+  --bg-error:#FFF2F1;
+  --bg-purge:#EDFBF2;
+  --text-primary:#1D1D1F;
+  --text-secondary:#525257;
+  --text-muted:#636366;
+  --text-notice:#8A5000;
+  --text-error:#B82323;
+  --text-purge:#146C38;
+  --line:rgba(60,60,67,.13);
+  --line-strong:rgba(60,60,67,.22);
+  --accent:#007AFF;
+  --accent-hover:#0066D6;
+  --accent-text:#0062CC;
+  --accent-soft:rgba(0,122,255,.11);
+  --accent-ring:rgba(0,122,255,.32);
+  --mint:#34C759;
+  --mint-soft:rgba(52,199,89,.14);
+  --indigo:#5856D6;
+  --indigo-text:#4644B8;
+  --indigo-soft:rgba(88,86,214,.12);
+  --warn:#FF9500;
+  --warn-soft:rgba(255,149,0,.15);
+  --danger:#FF3B30;
+  --danger-text:#C92A2A;
+  --danger-soft:rgba(255,59,48,.11);
+  --danger-hover:rgba(255,59,48,.18);
+  --c-add:#146C38;
+  --c-mod:#0062CC;
+  --c-del:#C92A2A;
+  --shadow-xs:0 1px 2px rgba(0,0,0,.05);
+  --shadow-card:0 1px 2px rgba(0,0,0,.04),0 4px 14px rgba(0,0,0,.03);
+  --shadow-sidebar:0 1px 0 rgba(0,0,0,.02),0 2px 14px rgba(0,0,0,.05),0 0 1px rgba(0,0,0,.14);
+  --shadow-dropdown:0 4px 12px rgba(0,0,0,.08),0 16px 36px rgba(0,0,0,.12),0 0 1px rgba(0,0,0,.12);
+  --shadow-primary:inset 0 1px 0 rgba(255,255,255,.28),0 1px 2px rgba(0,122,255,.28);
+  --shadow-nav-selected:0 0 0 1px rgba(0,122,255,.35),0 2px 8px rgba(0,122,255,.08);
+  --font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","PingFang SC","Segoe UI","Microsoft YaHei",sans-serif;
+  --font-mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+html.dark{
+  color-scheme:dark;
+  --bg-canvas:#0B0B0E;
+  --bg-surface:#1C1C1E;
+  --bg-secondary:#2C2C2E;
+  --bg-tertiary:#3A3A3C;
+  --bg-glass:rgba(28,28,30,.78);
+  --bg-card-glass:rgba(28,28,30,.82);
+  --spot-color:rgba(10,132,255,.14);
+  --bg-popover:rgba(44,44,46,.92);
+  --bg-input:#242426;
+  --bg-code:#141416;
+  --bg-launch:linear-gradient(180deg,#1F2229,#1C1C1E);
+  --bg-workflow:#242426;
+  --bg-workflow-active:#323236;
+  --bg-selected:rgba(10,132,255,.18);
+  --bg-hover:rgba(255,255,255,.07);
+  --bg-notice:rgba(255,159,10,.14);
+  --bg-error:rgba(255,69,58,.15);
+  --bg-purge:rgba(48,209,88,.14);
+  --text-primary:#F5F5F7;
+  --text-secondary:#AEAEB2;
+  --text-muted:#9A9AA0;
+  --text-notice:#FFD08A;
+  --text-error:#FF8A80;
+  --text-purge:#7CE89A;
+  --line:rgba(255,255,255,.12);
+  --line-strong:rgba(255,255,255,.22);
+  --accent:#0A84FF;
+  --accent-hover:#409CFF;
+  --accent-text:#58ACFF;
+  --accent-soft:rgba(10,132,255,.18);
+  --accent-ring:rgba(10,132,255,.42);
+  --mint:#30D158;
+  --mint-soft:rgba(48,209,88,.18);
+  --indigo:#7D7AFF;
+  --indigo-text:#9E9CFF;
+  --indigo-soft:rgba(125,122,255,.20);
+  --warn:#FF9F0A;
+  --warn-soft:rgba(255,159,10,.20);
+  --danger:#FF453A;
+  --danger-text:#FF6961;
+  --danger-soft:rgba(255,69,58,.16);
+  --danger-hover:rgba(255,69,58,.26);
+  --c-add:#5DE881;
+  --c-mod:#64B5FF;
+  --c-del:#FF8A80;
+  --shadow-xs:0 1px 2px rgba(0,0,0,.35);
+  --shadow-card:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.22);
+  --shadow-sidebar:0 1px 0 rgba(255,255,255,.04),0 8px 24px rgba(0,0,0,.45),0 0 1px rgba(255,255,255,.08);
+  --shadow-dropdown:0 8px 24px rgba(0,0,0,.55),0 0 1px rgba(255,255,255,.16);
+  --shadow-primary:inset 0 1px 0 rgba(255,255,255,.22),0 1px 3px rgba(0,0,0,.4);
+  --shadow-nav-selected:0 0 0 1px rgba(10,132,255,.5),inset 0 1px 0 rgba(255,255,255,.08);
+}
+
+/* View Transition circular theme reveal (BoardUI globals.css) */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-old(root){z-index:1}
+::view-transition-new(root){z-index:2}
+
+*{box-sizing:border-box}
+html{scroll-padding-top:84px}
+html,body{
+  margin:0;
+  background:var(--bg-canvas);
+  color:var(--text-primary);
+  font:14px/1.6 var(--font-sans);
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  font-kerning:normal;
+}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent-text);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--font-mono);font-size:12.5px;background:var(--bg-secondary);padding:2px 6px;border-radius:6px;color:var(--text-primary)}
+
+/* Top Frosted Glass Navigation Bar */
+.topbar{
+  position:sticky;top:0;z-index:40;
+  background:var(--bg-glass);
+  backdrop-filter:saturate(180%) blur(20px);
+  -webkit-backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:1px solid var(--line);
+}
+.topbar-inner{
+  width:min(1480px,95vw);margin:auto;height:66px;
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+}
+.logo{display:flex;align-items:center;gap:11px;font-size:19px;font-weight:700;letter-spacing:-.2px}
+.logo span{font-weight:400;font-size:13px;border-left:1px solid var(--line-strong);padding-left:12px;color:var(--text-secondary)}
+.top-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.badge{
+  font-size:12px;font-weight:500;color:var(--text-secondary);
+  background:var(--bg-secondary);border:1px solid var(--line);
+  padding:5px 11px;border-radius:999px;white-space:nowrap;
+}
+
+/* BoardUI Segmented Control (Theme Switcher) */
+.segmented{
+  display:inline-flex;align-items:center;gap:2px;
+  padding:3px;border-radius:11px;
+  background:var(--bg-tertiary);border:1px solid var(--line);
+}
+.segmented button{
+  appearance:none;border:0;background:transparent;color:var(--text-secondary);
+  font:500 12px/18px var(--font-sans);
+  padding:4px 10px;border-radius:8px;cursor:pointer;
+  transition:background-color .18s ease,color .18s ease,box-shadow .18s ease,transform .12s ease;
+}
+.segmented button:hover:not([data-selected="true"]){color:var(--text-primary)}
+.segmented button[data-selected="true"]{
+  background:var(--bg-surface);color:var(--text-primary);font-weight:600;
+  box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 1px var(--line);
+}
+.segmented button:active{transform:scale(.97)}
+
+button,select,textarea,input{font:inherit;color:inherit}
+button,select{border:1px solid var(--line);background:var(--bg-surface);border-radius:10px;font-size:13px;line-height:20px;cursor:pointer;padding:7px 12px;transition:background-color .16s,box-shadow .16s,transform .16s}
+button,.row,.actions,label:has(input[type=checkbox]),label:has(input[type=radio]){display:flex;align-items:center;gap:8px}
+button{justify-content:center;font-weight:500;white-space:nowrap}
+button:hover:not(:disabled),select:hover:not(:disabled){background-color:var(--bg-secondary);box-shadow:var(--shadow-xs)}
+button:active:not(:disabled){transform:scale(.97)}
+button.primary{background:#0867d6;color:white;box-shadow:var(--shadow-primary);border-color:transparent;font-weight:600}
+button.primary:hover:not(:disabled){background:#0559c3}
+.dark button.primary{background:#106ada}
+button.danger{background:var(--bg-error);color:var(--text-error);border-color:transparent}
+button:disabled,select:disabled{cursor:default;opacity:.55}
+input:not([type=checkbox],[type=radio]){border:1px solid var(--line);background:var(--bg-input);padding:9px 12px;border-radius:9px;min-width:0;width:100%}
+input[type=checkbox],input[type=radio]{width:15px;height:15px;margin:0;accent-color:var(--accent);cursor:pointer}
+h1,h2,h3,p{margin:0}
+h1,h2{font-size:17px;letter-spacing:-.25px}
+small,kbd{font-family:inherit;font-size:12px;color:var(--text-muted)}
+.glyph,.kbd-btn svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.row{justify-content:space-between}
+.end{justify-content:flex-end}
+.glass,dialog{background:var(--bg-card-glass);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-card);backdrop-filter:saturate(150%) blur(20px)}
+*{scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+@keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){dialog[open],.diff-drawer,.message,.gate-card{animation:enter .21s ease-out}}
