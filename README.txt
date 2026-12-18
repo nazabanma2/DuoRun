@@ -1,4 +1,4 @@
-﻿DuoRun 1.5.14  |  Windows 双 AI 桌面编程协作台
+﻿DuoRun 1.5.15  |  Windows 双 AI 桌面编程协作台
 
 开发必读  https://github.com/nazabanma2/DuoRun/blob/main/AGENTS.md
 Gemini 交接  https://github.com/nazabanma2/DuoRun/blob/main/docs/GEMINI_HANDOFF.md
@@ -17,7 +17,7 @@ Gemini 交接  https://github.com/nazabanma2/DuoRun/blob/main/docs/GEMINI_HANDOF
 • “以此结果继续”会另建任务。要从保存点续跑请选择原任务中的“继续任务”。
 
 版本信息
-• 当前版本：v1.5.14（更新日志见同目录 CHANGELOG.md）
+• 当前版本：v1.5.15（更新日志见同目录 CHANGELOG.md）
 • 界面外观：基于 BoardUI 组件规范的 iOS 生态风格界面，支持顶部「浅色 / 深色 / 自动」一键切换，内置独立动态点阵背景、全屏柔和鼠标泛光、本机额度展示、4 个任务预设、Ctrl+K / ⌘K 命令面板及安全 Markdown 协作日志。
 • 核心定位：联动本机 Antigravity 桌面端/CLI 与 ChatGPT (Codex) 桌面端/CLI，对同一任务自动完成“规划 → 开发与测试 → 独立审查 → 按需返修”，并一键在两款桌面端中打开成品继续协作。
 

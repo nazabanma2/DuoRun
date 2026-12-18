@@ -4,6 +4,14 @@
 
 ---
 
+## [1.5.15] - 2026-12-18
+
+- **修复任务状态栏徽标边框动效呈静态的问题**：
+  - 将进行态阶段徽标的边框动效改为 `overflow: hidden` 裁切 + GPU `transform: rotate` 双彗星光束 + `inset: 2px` 同心内盖板（彻底规避伪元素 `@property` + `mask-composite` 冻结问题，边缘锐利且零抖动）。
+  - 兼容 Windows `MinAnimate=0` 环境，解除 `prefers-reduced-motion: reduce` 对 `.flow-step.active .flow-badge::before` 与暂停态呼吸边框的强制静止限制（与「本机连接」流光及 `#bg-wave` 保持一致）。
+
+---
+
 ## [1.5.14] - 2026-12-18
 
 - **增强任务状态栏图标边框动效**：为进行态阶段徽标（`.flow-step.active .flow-badge`）升级 2px 双彗星对向贴边流光边框与同步外缘柔光晕（基于 `@property --conn-angle` 沿圆角边缘丝滑绕行，零变形抖动）；为暂停态徽标增加柔和琥珀色呼吸光环，为非激活态增加悬停边框泛光，并完整兼容系统减少动态效果模式。
