@@ -28,8 +28,10 @@ export function createStore() {
   function advance(id,e) {
     const current = liveTurnsBySession.get(id);
     if (e.type === 'turn.started') {
-      liveTurnsBySession.set(id,{...e,text:'',thinking:''});
+      liveTurnsBySession.set(id,{...e,text:'',thinking:'',stage:'',stageLabel:''});
       update(id,{status:'running',activeAgent:e.agent,activeMode:e.mode,pendingGate:null});
+    } else if (current && e.type === 'turn.stage') {
+      liveTurnsBySession.set(id,{...current,stage:e.stage || '',stageLabel:e.label || ''});
     } else if (current && e.type === 'text.delta') {
       liveTurnsBySession.set(id,{...current,text:current.text+e.delta});
     } else if (current && e.type === 'thinking.delta') {
@@ -60,6 +62,11 @@ export function createStore() {
   function applyStreamEvent(id,e) {
     if (e.sessionId && e.sessionId !== id) return;
     if (e.type === 'session.deleted') { remove(id); notify('deleted',id); return; }
+    if (e.type === 'turn.stage') {
+      advance(id,e);
+      notify('turn.stage',id);
+      return;
+    }
     const events = eventsBySession.get(id) || [];
     if (e.seq && e.seq <= (events.at(-1)?.seq || 0)) return;
     if (!e.session) {

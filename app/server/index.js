@@ -16,11 +16,18 @@ function createApp(opts = {}) {
   const dataDir = opts.dataDir || DATA_ROOT;
   const uiDir = opts.uiDir || path.join(__dirname,'../ui');
   const token = randomBytes(24).toString('hex');
-  const registry = createProviderRegistry({providers:opts.providers,offline});
+  const cacheFile = opts.cacheFile ?? ((!offline && !opts.providers) ? path.join(dataDir, 'provider-cache.json') : '');
+  let sm;
+  const registry = createProviderRegistry({
+    providers: opts.providers,
+    offline,
+    cacheFile,
+    onProvidersUpdated: () => sm?.notifyProviders(),
+  });
   const wm = createWorkspaceManager({workspacesDir:path.join(dataDir,'workspaces')});
   const store = createSessionStore(path.join(dataDir,'sessions'));
   const legacyReader = opts.legacyReader || require('./session/legacy-reader');
-  const sm = createSessionManager({store,registry,workspaceManager:wm,legacyReader});
+  sm = createSessionManager({store,registry,workspaceManager:wm,legacyReader});
   const deps = {token,offline,uiDir,providerRegistry:registry,workspaceManager:wm,sessionManager:sm,legacyReader};
   const server = createHttpServer(deps);
   async function startListen() {
@@ -73,6 +80,7 @@ function start() {
       app = createApp();
       fs.accessSync(path.join(app.uiDir,'index.html'),fs.constants.R_OK);
       ({url} = await app.startListen());
+      app.providerRegistry.warmup();
       if (!desktop) console.log('DuoRun v'+VERSION+' · 保持此窗口打开。若浏览器未自动打开，请复制下面的完整地址。\n'+url);
       if (desktop) {
         const commands = require('node:readline').createInterface({input:process.stdin});

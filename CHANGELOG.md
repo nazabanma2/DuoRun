@@ -4,6 +4,22 @@
 
 ---
 
+## [2.5.0] - 2026-12-25
+
+- **启动秒连（持久化 SWR 缓存 + 后台预热 + 探测并发化）**：
+  - `cli.probe()` 内部将版本、登录态、帮助与沙箱子进程改为 `Promise.all` 全并发执行，并缓存可执行文件路径避免重复扫描 `PATH`。
+  - 新增 `app/server/providers/cache.js`，将白名单脱敏后的 CLI 能力与模型目录原子持久化至数据目录的 `provider-cache.json`（`0o600` 权限，不含密钥与额度；`GET /api/providers` 不暴露本机路径与指纹），并对 Windows Store 版 Codex 实施严格的 `WindowsApps\OpenAI.Codex_*\app\resources\codex.exe` 边界校验预填以省去重启时的 PowerShell 查询。
+  - 二进制指纹（`size:mtimeMs`）未变且在 24 小时内时，重启打开即刻命中 SWR 缓存秒连，同时后台每个引擎仅运行 1 次 `login status` 轻量复核并在变动时通过全局 SSE 静默刷新；二进制升级或变更时自动失效重测。
+  - 服务监听就绪后自动在后台执行 `warmup()` 预热；前端开屏改为先完成连接状态就绪再错峰加载额度，消除开屏瞬间多进程拥塞。
+- **点击发送即刻响应（单引擎解耦 + 空白会话零 Git 提速）**：
+  - 新增 `registry.probeOne(agent)`，发消息前仅校验目标助手，彻底消除另一引擎慢或未登录导致的跨引擎阻塞；同指纹模型列表走 SWR 缓存。
+  - 空白工作区（`type === 'empty'`）跳过 6 次串行 `git.exe` 建库，创建时间压至毫秒级；同时复用纯 Node 新增文件 diff 生成逻辑，完整保留差异抽屉中的行数统计（`+N`）、行内代码预览、二进制检测、大文件展开与脱敏保护。
+- **连接阶段透明化与首字耗时展示**：
+  - Antigravity（含续聊轮次）与 Codex 在收到首个协议就绪帧时发出瞬态 `turn.ready`，由 `runtime.js` 转为不落盘（不写入 `events.jsonl`、不干扰 `Last-Event-Id` 重放）的实时 `turn.stage` 广播，在消息状态胶囊依次呈现 `检查环境` → `启动助手` → `等待首字` → `思考中 / 生成中`。
+  - 每轮完成事件附带 `timing: { prepMs, launchMs, firstTokenMs, totalMs }`，在回复卡片底部轻量展示 `首字 X.Xs`（鼠标悬停可看准备、启动、首字与总耗时明细）。
+
+---
+
 ## [2.4.0] - 2026-12-24
 
 - **遵循 Apple Human Interface Guidelines (Layout) 重构前端空间与自适应布局**：

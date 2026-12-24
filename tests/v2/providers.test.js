@@ -1,8 +1,12 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { createAgyProvider } = require('../../app/server/providers/agy-provider');
 const { createCodexProvider } = require('../../app/server/providers/codex-provider');
+const { fileFingerprint } = require('../../app/server/shared/proc');
 
 test('agy-provider parses init conversation_id, text_delta, tool steps, and final result', async () => {
   const fakeEvents = [
@@ -84,4 +88,83 @@ test('secrets split between CLI deltas never enter the persisted event stream',a
   assert.doesNotMatch(JSON.stringify(sent),/FAKE_/);
   assert.doesNotMatch(result.text,/FAKE_/);
   assert.match(sent.map(e=>e.delta).join(''),/普通文字/);
+});
+
+test('cli.probe executes commands concurrently and revalidates auth-only on matching binary fingerprint', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'duorun-probe-'));
+  try {
+    const fakeBin = path.join(tmp, 'codex.exe');
+    fs.writeFileSync(fakeBin, 'binary-v1');
+    const fp = fileFingerprint([fakeBin]);
+    let inFlight = 0, maxConcurrent = 0;
+    const calls = [];
+    const codex = createCodexProvider({
+      resolveBin: async () => [fakeBin],
+      runProcess: async (bin, args) => {
+        calls.push(args.join(' '));
+        inFlight++;
+        maxConcurrent = Math.max(maxConcurrent, inFlight);
+        await new Promise((r) => setTimeout(r, 25));
+        inFlight--;
+        if (args[0] === '--version') return { out: 'codex-cli 0.177.3\n', err: '', code: 0 };
+        if (args[0] === 'login') return { out: 'Logged in\n', err: '', code: 0 };
+        if (args[0] === 'exec') return { out: '--sandbox --config read-only workspace-write resume\n', err: '', code: 0 };
+        if (args[0] === 'sandbox') return { out: 'windows sandbox network_access\n', err: '', code: 0 };
+        return { out: '', err: '', code: 0 };
+      },
+    });
+    const full = await codex.probe();
+    assert.equal(full.ok, true);
+    assert.equal(full.version, 'codex-cli 0.177.3');
+    assert.ok(maxConcurrent >= 2, 'full probe should run commands concurrently');
+    assert.equal(calls.length, 4);
+    assert.equal('bin' in full, false);
+    assert.equal('fingerprint' in full, false);
+
+    // Auth-only fast revalidation with matching fingerprint runs only 1 subprocess
+    calls.length = 0;
+    const fast = await codex.probe({ cachedProbe: { ...full, fingerprint: fp } });
+    assert.equal(fast.ok, true);
+    assert.deepEqual(calls, ['login status']);
+    assert.equal(fast.version, 'codex-cli 0.177.3');
+    assert.equal(fast.capabilities.supportsReadOnly, true);
+
+    // Force probe ignores cachedProbe and runs all 4 commands
+    calls.length = 0;
+    const forced = await codex.probe({ force: true, cachedProbe: { ...full, fingerprint: fp } });
+    assert.equal(forced.ok, true);
+    assert.equal(calls.length, 4);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('providers emit transient turn.ready on init including agy resume turns, and once for codex', async () => {
+  const agySeen = [];
+  const agy = createAgyProvider({
+    resolveBin: async () => ['fake-agy'],
+    runProcess: async (bin, args, opts) => {
+      opts.onLine?.(JSON.stringify({ event: 'init', conversation_id: 'same-thread' }));
+      opts.onLine?.(JSON.stringify({ event: 'step_update', step_update: { step_type: 'agent_response', text_delta: 'ok' } }));
+      opts.onLine?.(JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response: 'ok' } }));
+      return { out: '', err: '', code: 0 };
+    },
+  });
+  await agy.runTurn({ prompt: 'follow up', workDir: process.cwd(), mode: 'research', threadId: 'same-thread' }, (e) => agySeen.push(e));
+  assert.equal(agySeen.filter((e) => e.type === 'turn.ready').length, 1);
+  assert.equal(agySeen.filter((e) => e.type === 'thread.bound').length, 0);
+
+  const codexSeen = [];
+  const codex = createCodexProvider({
+    resolveBin: async () => ['fake-codex'],
+    runProcess: async (bin, args, opts) => {
+      opts.onLine?.(JSON.stringify({ type: 'thread.started', thread_id: 'c-1' }));
+      opts.onLine?.(JSON.stringify({ type: 'turn.started' }));
+      opts.onLine?.(JSON.stringify({ type: 'item.completed', item: { id: 'm1', type: 'agent_message', text: 'done' } }));
+      opts.onLine?.(JSON.stringify({ type: 'turn.completed' }));
+      return { out: '', err: '', code: 0 };
+    },
+  });
+  await codex.runTurn({ prompt: 'work', workDir: process.cwd(), mode: 'dev' }, (e) => codexSeen.push(e));
+  assert.equal(codexSeen.filter((e) => e.type === 'turn.ready').length, 1);
 });

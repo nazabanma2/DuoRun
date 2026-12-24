@@ -106,6 +106,27 @@ async function changes(root, subPath = '', base = 'HEAD') {
   return names;
 }
 
+function buildAddedFileDiff(abs, name, limit = LIMITS.MAX_DIFF_INLINE_BYTES, opts = {}) {
+  const st = fs.lstatSync(abs,{throwIfNoEntry:false});
+  if (!st || !st.isFile()) return null;
+  let patch = '', binary = false;
+  let tooLarge = st.size > limit;
+  if (!tooLarge || opts.file) {
+    if (st.size > 16 * 1024 * 1024) throw Error('文件过大，请在编辑器中查看');
+    const buf = fs.readFileSync(abs);
+    binary = buf.includes(0);
+    if (!binary && buf.length) {
+      const lines = buf.toString().replace(/\n$/,'').split('\n');
+      patch = '--- /dev/null\n+++ b/' + name + '\n@@ -0,0 +1,' + lines.length + ' @@\n+' + lines.join('\n+') + '\n';
+    }
+    tooLarge ||= Buffer.byteLength(patch) > limit;
+  }
+  const lines = patch.split('\n');
+  const count = sign => lines.filter(line => line.startsWith(sign) && !line.startsWith(sign.repeat(3)+' ')).length;
+  return { path:name, status:'A', binary, tooLarge, additions:count('+'), deletions:count('-'),
+    patch:tooLarge && !opts.file ? '' : clean(patch) };
+}
+
 async function getGitDiff(root, subPath = '', opts = {}) {
   const dir = subPath ? safeDirectory(resolveSubPath(root,subPath)) : safeDirectory(root);
   const base = opts.base || 'HEAD', limit = opts.maxInlineBytes ?? LIMITS.MAX_DIFF_INLINE_BYTES;
@@ -121,21 +142,16 @@ async function getGitDiff(root, subPath = '', opts = {}) {
     const st = fs.lstatSync(abs,{throwIfNoEntry:false});
     if (st && !st.isFile()) continue;
     if (opts.namesOnly) { files.push({path:name,status}); continue; }
+    if (status === 'A') {
+      const added = buildAddedFileDiff(abs, name, limit, opts);
+      if (added) files.push(added);
+      continue;
+    }
     let patch = '', binary = false;
     let tooLarge = st?.size > limit;
     if (!tooLarge || opts.file) {
-      if (status === 'A') {
-        if (st?.size > 16 * 1024 * 1024) throw Error('文件过大，请在编辑器中查看');
-        const buf = fs.readFileSync(abs);
-        binary = buf.includes(0);
-        if (!binary && buf.length) {
-          const lines = buf.toString().replace(/\n$/,'').split('\n');
-          patch = '--- /dev/null\n+++ b/' + name + '\n@@ -0,0 +1,' + lines.length + ' @@\n+' + lines.join('\n+') + '\n';
-        }
-      } else {
-        patch = (await git(dir,['diff','--relative','--no-color','--no-ext-diff','--no-textconv','--no-renames',base,'--',name])).out;
-        binary = /^Binary files /m.test(patch);
-      }
+      patch = (await git(dir,['diff','--relative','--no-color','--no-ext-diff','--no-textconv','--no-renames',base,'--',name])).out;
+      binary = /^Binary files /m.test(patch);
       tooLarge ||= Buffer.byteLength(patch) > limit;
     }
     const lines = patch.split('\n');
@@ -171,4 +187,4 @@ async function compareForApply(ws, name, hashes, opts) {
   return file;
 }
 module.exports = { compareForApply, git, readGit, withRepoLock, detectGitRepo, createWorktree, removeWorktree,
-  ensureExclude, changes, ignored, summarize, getGitDiff };
+  ensureExclude, changes, ignored, summarize, buildAddedFileDiff, getGitDiff };

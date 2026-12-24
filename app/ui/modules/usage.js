@@ -76,3 +76,27 @@ export function formatUsageSummary(raw) {
   if (!parts.length) return null;
   return { text: parts.join(' · '), detail: details.join('，') };
 }
+
+export function formatDuration(ms) {
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return '';
+  const rounded = Math.round(ms);
+  if (rounded < 1000) return rounded + 'ms';
+  return (rounded / 1000).toFixed(1) + 's';
+}
+
+export function formatTimingSummary(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const prepMs = pickInt(raw.prepMs);
+  const launchMs = pickInt(raw.launchMs);
+  const firstTokenMs = pickInt(raw.firstTokenMs);
+  const totalMs = pickInt(raw.totalMs);
+  const labelMs = firstTokenMs && firstTokenMs > 0 ? firstTokenMs : (totalMs && totalMs > 0 ? totalMs : null);
+  if (labelMs === null) return null;
+  const text = (firstTokenMs && firstTokenMs > 0 ? '首字 ' : '耗时 ') + formatDuration(labelMs);
+  const details = [];
+  if (prepMs !== null && prepMs > 0) details.push('准备 ' + formatDuration(prepMs));
+  if (launchMs !== null && launchMs > 0) details.push('启动 ' + formatDuration(launchMs));
+  if (firstTokenMs !== null && firstTokenMs > 0) details.push('首字 ' + formatDuration(firstTokenMs));
+  if (totalMs !== null && totalMs > 0) details.push('共 ' + formatDuration(totalMs));
+  return { text, detail: details.join(' · ') || text };
+}

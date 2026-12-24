@@ -13,6 +13,7 @@ function createMockProvider(id, responder) {
     const base = { threadId, commands:[], changedAfterTest:false, warnings:[],
       usage:{ input_tokens:1240, cached_input_tokens:680, output_tokens:320 } };
     emit({ type:'thread.bound', threadId });
+    emit({ type:'turn.ready' });
     if (responder) return { ...base, ...await responder(req, emit, signal) };
     emit({ type:'thinking.delta', delta:'正在模拟本地协作流程…' });
     const text = ({

@@ -54,6 +54,11 @@ test('end-to-end HTTP v2 lifecycle: create session, upload 5MB-capable attachmen
     const h = await fetch(`${origin}/api/health`, { headers: { 'X-DuoRun': token } });
     assert.equal(h.status, 200);
     assert.equal((await h.json()).offline, true);
+    const provRes = await (await fetch(`${origin}/api/providers`, { headers: { 'X-DuoRun': token } })).json();
+    assert.equal('bin' in provRes.tools.agy, false);
+    assert.equal('fingerprint' in provRes.tools.agy, false);
+    assert.equal('bin' in provRes.tools.codex, false);
+    assert.equal('fingerprint' in provRes.tools.codex, false);
 
     // Create session bound to git repo -> auto worktree
     const created = await (await fetch(`${origin}/api/sessions`, { method: 'POST', headers: hdrs, body: JSON.stringify({ title: '修bug', sourceDir: repo }) })).json();

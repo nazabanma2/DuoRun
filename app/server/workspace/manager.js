@@ -105,9 +105,13 @@ function createWorkspaceManager({ workspacesDir = WORKSPACES_DIR } = {}) {
           }
         }
         await ensureExclude(ws.workDir,['.duorun/']);
+      } else if (!src) {
+        ws.workDir = ensureDirectory(ws.wtRoot);
+        ws.hasGitBaseline = false;
+        ws.hashes = Object.create(null);
       } else {
         ws.workDir = ensureDirectory(ws.wtRoot);
-        if (src) ws.skipped = (await createCopyWorkspace(src,ws.workDir,signal)).skipped;
+        ws.skipped = (await createCopyWorkspace(src,ws.workDir,signal)).skipped;
         Object.assign(ws,await initLocalGitBaseline(ws.workDir));
       }
       if (ws.hasGitBaseline) ws.base = await readGit(ws.wtRoot,['rev-parse','HEAD']);

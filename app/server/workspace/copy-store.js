@@ -4,7 +4,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { LIMITS, WORKSPACES_DIR } = require('../shared/constants');
 const { validateSource, safeDirectory, inside, resolveSubPath, ensureDirectory, shouldIgnore } = require('../shared/paths');
-const { git, ensureExclude, summarize } = require('./git');
+const { git, ensureExclude, summarize, buildAddedFileDiff } = require('./git');
 
 async function walk(root, target, signal) {
   const info = { files:0, bytes:0, skipped:[], hashes:Object.create(null) };
@@ -59,13 +59,28 @@ async function initLocalGitBaseline(workDir) {
   await git(workDir,['commit','--allow-empty','-m','duorun:base']);
   return { hasGitBaseline:true };
 }
-async function manifestDiff(workDir, hashes, opts) {
-  const now = (await walk(workDir)).hashes, files = [];
-  for (const name of new Set([...Object.keys(hashes), ...Object.keys(now)])) {
+async function manifestDiff(workDir, hashes = Object.create(null), opts = {}) {
+  const dir = safeDirectory(workDir);
+  const baseHashes = hashes || Object.create(null);
+  const now = (await walk(dir)).hashes, files = [];
+  const limit = opts.maxInlineBytes ?? LIMITS.MAX_DIFF_INLINE_BYTES;
+  for (const name of new Set([...Object.keys(baseHashes), ...Object.keys(now)])) {
     if (opts.file && opts.file !== name) continue;
-    if (hashes[name] === now[name]) continue;
-    files.push({ path:name, status:!now[name] ? 'D' : !Object.hasOwn(hashes,name) ? 'A' : 'M',
-      additions:0, deletions:0, patch:'', unavailable:true });
+    if (baseHashes[name] === now[name]) continue;
+    const status = !now[name] ? 'D' : !Object.hasOwn(baseHashes,name) ? 'A' : 'M';
+    if (opts.namesOnly) { files.push({ path:name, status }); continue; }
+    if (status === 'A') {
+      let abs;
+      try { abs = resolveSubPath(dir,name); }
+      catch (error) {
+        if (opts.file) throw error;
+        continue;
+      }
+      const added = buildAddedFileDiff(abs,name,limit,opts);
+      if (added) files.push(added);
+      continue;
+    }
+    files.push({ path:name, status, additions:0, deletions:0, patch:'', unavailable:true });
   }
   return summarize(files);
 }

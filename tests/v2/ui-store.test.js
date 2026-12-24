@@ -30,6 +30,26 @@ test('store isolates parallel session streams, tracks active connection conduit 
   assert.equal(store.getState().activeMeta.pendingGate, 'plan');
 });
 
+test('transient turn.stage updates liveTurn without entering events or breaking seq deduplication', async () => {
+  const { createStore } = await import(pathToFileURL(path.resolve('app/ui/modules/store.js')).href);
+  const store = createStore();
+  store.setSessions([{ id: 's1', title: 'A', status: 'idle', pendingGate: null }]);
+  store.selectSession('s1');
+  store.loadSessionDetail({ meta: { id: 's1', title: 'A', status: 'idle', pendingGate: null }, events: [], attachments: [], backups: [] });
+
+  store.applyStreamEvent('s1', { seq: 1, type: 'turn.started', agent: 'agy', mode: 'research' });
+  store.applyStreamEvent('s1', { type: 'turn.stage', agent: 'agy', stage: 'waiting', label: '等待首字' });
+  assert.equal(store.getState().liveTurn.stage, 'waiting');
+  assert.equal(store.getState().liveTurn.stageLabel, '等待首字');
+  assert.equal(store.getState().events.length, 1);
+
+  // Duplicate seq 1 must still be rejected even after a seq-less turn.stage arrived
+  store.applyStreamEvent('s1', { seq: 1, type: 'text.delta', delta: 'dup' });
+  assert.equal(store.getState().events.length, 1);
+  store.applyStreamEvent('s1', { seq: 2, type: 'text.delta', delta: 'ok' });
+  assert.equal(store.getState().events.length, 2);
+});
+
 test('fetch stream parses split UTF-8, reconnects by sequence and filters replay duplicates', async t=>{
   const {createApiClient}=await import(pathToFileURL(path.resolve('app/ui/modules/api.js')).href);
   const original=global.fetch;

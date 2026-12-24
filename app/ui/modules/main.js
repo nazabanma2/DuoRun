@@ -146,8 +146,7 @@ async function boot() {
   if (!$('welcome').hidden) {
     animateStaggerIn(document.querySelectorAll('#welcome .suggestions button'), { y: 12, scale: 0.96, step: 0.055, maxItems: 3, preset: 'card' });
   }
-  sidebar.providers();
-  sidebar.quota();
+  sidebar.providers().finally(() => sidebar.quota());
   await sessions();
   const list = store.getState().sessions;
   const initial = list.find(s => s.id === sessionStorage.duorunSession) || list[0];

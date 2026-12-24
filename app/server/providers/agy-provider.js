@@ -82,12 +82,16 @@ function createAgyProvider(deps = {}) {
     const answers = createDeltaStream(delta=>onEvent({ type:'text.delta',delta }));
     const summaries = createDeltaStream(delta=>onEvent({ type:'thinking.delta',delta }));
     const commands = [];
-    let lastEdit = -1;
+    let lastEdit = -1, readySent = false;
     function onLine(line) {
       const e = parseLine(line);
       if (!e.event) return;
       if (final) throw Error('Antigravity 返回多个回合');
       if (e.event === 'error') throw Error(clean(e.error?.message || e.message || '调用失败'));
+      if (e.event === 'init' && !readySent) {
+        readySent = true;
+        onEvent({ type:'turn.ready' });
+      }
       const id = e.conversation_id || e.result?.conversation_id;
       if (id && id !== threadId) {
         threadId = clean(id);
@@ -128,6 +132,7 @@ function createAgyProvider(deps = {}) {
     if (final?.status !== 'SUCCESS' || !text) throw Error(clean(final?.error || '未收到 Antigravity 的完整答复'));
     return { text, threadId, commands, usage:final.usage || null, lastEdit, changedAfterTest:lastEdit === commands.length, warnings };
   }
-  return { id:'agy', probe:cli.probe, listModels, getQuota, runTurn };
+  return { id:'agy', probe:cli.probe, getBinMeta:cli.binMeta, syncFingerprint:cli.syncFingerprint,
+    seedCapabilities:cli.seedCapabilities, listModels, getQuota, runTurn };
 }
 module.exports = { createAgyProvider, parseAgyUsage, families };

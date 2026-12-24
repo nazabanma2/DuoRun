@@ -192,3 +192,42 @@ test('same-agent resume skips handoff, cross-agent handoff sends only incrementa
   assert.equal(doneEv.turns, 3);
   assert.deepEqual(doneEv.usage, { inputTokens: 4000, cachedInputTokens: 1800, outputTokens: 500, totalTokens: 4500 });
 });
+
+test('runtime decouples turn probing via probeOne, emits transient turn.stage off events.jsonl, and attaches timing to turn.completed', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'duorun-stage-rt-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const id = '9'.repeat(32);
+  const store = createSessionStore(path.join(root, 'sessions'));
+  const wm = createWorkspaceManager({ workspacesDir: path.join(root, 'work') });
+  const ws = await wm.provision({ sessionId: id });
+  const meta = store.create({ id, title: '阶段与计时', workspace: ws, threads: { agy: null, codex: null }, status: 'idle', pendingGate: null });
+  const hangingCodex = createMockProvider('codex');
+  hangingCodex.probe = () => new Promise(() => {});
+  const registry = createProviderRegistry({
+    providers: {
+      agy: createMockProvider('agy', async (req, emit) => {
+        await new Promise((r) => setTimeout(r, 15));
+        emit({ type: 'text.delta', delta: '快速回复' });
+        return { text: '快速回复', threadId: 'a-fast' };
+      }),
+      codex: hangingCodex,
+    },
+  });
+  const broadcast = [];
+  const rt = createSessionRuntime({ meta, store, registry, workspaceManager: wm, onBroadcast: (e) => broadcast.push(e) });
+  await rt.sendDirectTurn({ text: '你好', agent: 'agy', mode: 'research' });
+
+  const stages = broadcast.filter((e) => e.type === 'turn.stage');
+  assert.deepEqual(stages.map((s) => s.stage), ['preparing', 'launching', 'waiting']);
+  assert.ok(stages.every((s) => s.seq === undefined));
+
+  const persisted = store.readEvents(id);
+  assert.equal(persisted.some((e) => e.type === 'turn.stage' || e.type === 'turn.ready'), false);
+  const completed = persisted.find((e) => e.type === 'turn.completed');
+  assert.ok(completed?.timing);
+  assert.equal(typeof completed.timing.prepMs, 'number');
+  assert.equal(typeof completed.timing.launchMs, 'number');
+  assert.equal(typeof completed.timing.firstTokenMs, 'number');
+  assert.equal(typeof completed.timing.totalMs, 'number');
+  assert.ok(completed.timing.firstTokenMs >= 0 && completed.timing.totalMs >= completed.timing.firstTokenMs);
+});

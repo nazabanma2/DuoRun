@@ -2,7 +2,7 @@
 const os = require('node:os');
 const { WIN } = require('../shared/constants');
 const { clean } = require('../shared/redact');
-const { runProcess, resolveTool, resolveStoreCodex } = require('../shared/proc');
+const { runProcess, resolveTool, resolveStoreCodex, fileFingerprint } = require('../shared/proc');
 const { validateModelId: modelArgs } = require('./permissions');
 
 function parseAuth(name,ok,raw){
@@ -39,21 +39,51 @@ function createCli(id, deps) {
     if (!command) throw Error('未检测到 ' + id);
     return command;
   }
-  async function query(args) {
-    const { out, err } = await run(await bin(), args, { cwd: os.homedir(), timeoutMs: 12000, maxBytes: 2097152 });
+  async function queryWithBin(command, args) {
+    const { out, err } = await run(command, args, { cwd: os.homedir(), timeoutMs: 12000, maxBytes: 2097152 });
     return out || err || '';
   }
+  async function query(args) {
+    return queryWithBin(await bin(), args);
+  }
+  function syncFingerprint() {
+    if (deps.resolveBin) return '';
+    const cmd = resolveTool(id);
+    return cmd ? fileFingerprint(cmd) : '';
+  }
+  async function binMeta() {
+    const command = await bin();
+    return { bin: [...command], fingerprint: fileFingerprint(command) };
+  }
   let capabilities;
-  async function probe() {
+  function seedCapabilities(caps) {
+    if (caps && typeof caps === 'object' && !capabilities) capabilities = caps;
+  }
+  async function probe(opts = {}) {
+    const force = typeof opts === 'boolean' ? opts : opts?.force === true;
+    const cachedProbe = typeof opts === 'object' && opts ? opts.cachedProbe : null;
     const failed = { supportsReadOnly:false, supportsMcpConfig:false, supportsDev:false,
       supportsNetworkToggle:false, supportsResume:false, reasons:['无法确认 CLI 权限'] };
-    capabilities = failed;
+    if (force) capabilities = undefined;
     try {
-      const version = clean(await query(['--version'])).trim().split(/\r?\n/)[0].slice(0,80);
-      const status = await query(['login', agy ? '--status' : 'status'])
-        .then(x => parseAuth(id,true,x), e => parseAuth(id,false,e.message));
-      const help = await query(agy ? ['--help'] : ['exec','--help']);
-      const sandbox = agy ? '' : await query(['sandbox','--help']);
+      const command = await bin();
+      const fp = fileFingerprint(command);
+      if (!force && cachedProbe?.ok && cachedProbe.capabilities && fp && cachedProbe.fingerprint === fp) {
+        const status = await queryWithBin(command, ['login', agy ? '--status' : 'status'])
+          .then(x => parseAuth(id, true, x), e => parseAuth(id, false, e.message));
+        const version = clean(cachedProbe.version || '').trim().slice(0, 80);
+        capabilities = cachedProbe.capabilities;
+        return { ok:true, version, ...status, text:version + ' · ' + status.authLabel, capabilities };
+      }
+      const tasks = [
+        queryWithBin(command, ['--version']),
+        queryWithBin(command, ['login', agy ? '--status' : 'status'])
+          .then(x => parseAuth(id, true, x), e => parseAuth(id, false, e.message)),
+        queryWithBin(command, agy ? ['--help'] : ['exec', '--help']),
+      ];
+      if (!agy) tasks.push(queryWithBin(command, ['sandbox', '--help']));
+      const [rawVersion, status, help, sandbox = ''] = await Promise.all(tasks);
+      const version = clean(rawVersion).trim().split(/\r?\n/)[0].slice(0, 80);
       const safe = help.includes('--sandbox') && (agy ? help.includes('--mode') :
         !WIN || /restricted token sandbox|windows sandbox/i.test(sandbox));
       const supportsMcpConfig = help.includes(agy ? '--settings' : '--config');
@@ -67,6 +97,7 @@ function createCli(id, deps) {
         supportsNetworkToggle: !agy && /network_access/.test(help + sandbox), supportsResume: /\bresume\b/.test(help) };
       return { ok:true, version, ...status, text:version + ' · ' + status.authLabel, capabilities };
     } catch (e) {
+      capabilities = failed;
       return { ok:false, version:'', auth:'none', authLabel:'', text:clean(e.message), capabilities };
     }
   }
@@ -74,7 +105,7 @@ function createCli(id, deps) {
     if (!capabilities && !deps.runProcess) await probe();
     return capabilities || deps.capabilities || {};
   }
-  return { id, run, bin, query, probe, caps };
+  return { id, run, bin, binMeta, syncFingerprint, seedCapabilities, query, probe, caps };
 }
 function parseLine(line) {
   if (!line.trim().startsWith('{')) return {};

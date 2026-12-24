@@ -28,6 +28,9 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
     onBroadcast(saved);
     return saved;
   };
+  const transient = (type,data={}) => {
+    onBroadcast({...data,type,sessionId:id});
+  };
   function save() {
     meta.updatedAt = Date.now();
     store.saveMeta(meta);
@@ -68,8 +71,11 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
     meta.activeAgent = agent;
     meta.activeMode = mode;
     save();
+    const turnStartAt = Date.now();
+    let launchAt = 0, readyAt = 0, firstTokenAt = 0;
     event('turn.started',{agent,mode,roleHint,previous});
-    await registry.probeAll();
+    transient('turn.stage',{agent,stage:'preparing',label:'检查环境'});
+    await (typeof registry.probeOne === 'function' ? registry.probeOne(agent) : registry.probeAll());
     checkStopped();
     const access = registry.permission(agent,{mode,...permissions(input)});
     if (access.hardBlocked) throw Error(access.reason);
@@ -112,8 +118,18 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
     }
     checkStopped();
     const signal = controller.signal;
+    launchAt = Date.now();
+    transient('turn.stage',{agent,stage:'launching',label:'启动助手'});
     const result = await provider.runTurn(req,ev=>{
       if (signal.aborted) return;
+      if (ev.type === 'turn.ready') {
+        if (!readyAt) readyAt = Date.now();
+        if (!firstTokenAt) transient('turn.stage',{agent,stage:'waiting',label:'等待首字'});
+        return;
+      }
+      if (!firstTokenAt && ['text.delta','thinking.delta','tool.started','command.started'].includes(ev.type)) {
+        firstTokenAt = Date.now();
+      }
       if (ev.type === 'thread.bound' && ev.threadId) {
         meta.threads[agent] = clean(ev.threadId);
         save();
@@ -130,7 +146,14 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
       event('diff.updated',{summary});
     }
     checkStopped();
-    const completedEv = event('turn.completed',{agent,mode,roleHint,text:result.text,usage:result.usage});
+    const now = Date.now();
+    const timing = {
+      prepMs: Math.max(0, Math.round(launchAt - turnStartAt)),
+      launchMs: readyAt ? Math.max(0, Math.round(readyAt - launchAt)) : 0,
+      firstTokenMs: firstTokenAt ? Math.max(0, Math.round(firstTokenAt - turnStartAt)) : 0,
+      totalMs: Math.max(0, Math.round(now - turnStartAt)),
+    };
+    const completedEv = event('turn.completed',{agent,mode,roleHint,text:result.text,usage:result.usage,timing});
     if (!meta.seenSeq || typeof meta.seenSeq !== 'object') meta.seenSeq = { agy:0, codex:0 };
     meta.seenSeq[agent] = completedEv.seq;
     if (roleHint && meta.relayState) {

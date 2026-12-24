@@ -123,12 +123,16 @@ function createCodexProvider(deps = {}) {
         chunks.delete(key);
       }
     }
-    let done = false, started = false, failure, usage, lastEdit = -1;
+    let done = false, started = false, readySent = false, failure, usage, lastEdit = -1;
     let threadId = req.threadId || null;
     function onLine(line) {
       const e = parseLine(line);
       if (!e.type) return;
       if (done || (started && e.type === 'turn.started')) throw Error('Codex 返回多个回合');
+      if ((e.type === 'thread.started' || e.type === 'turn.started') && !readySent) {
+        readySent = true;
+        emit({ type:'turn.ready' });
+      }
       if (e.type === 'turn.started') started = true;
       if (e.type === 'thread.started') {
         threadId = clean(e.thread_id);
@@ -185,6 +189,7 @@ function createCodexProvider(deps = {}) {
     return { text:clean(messages.join('\n\n')), threadId, commands, usage:usage || null,
       changedAfterTest:lastEdit === commands.length, lastEdit, warnings };
   }
-  return { id:'codex', probe:cli.probe, listModels, getQuota, runTurn };
+  return { id:'codex', probe:cli.probe, getBinMeta:cli.binMeta, syncFingerprint:cli.syncFingerprint,
+    seedCapabilities:cli.seedCapabilities, listModels, getQuota, runTurn };
 }
 module.exports = { createCodexProvider, parseCodexRateLimits, readCodexQuota };

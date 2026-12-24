@@ -1,6 +1,6 @@
 import { renderMarkdown } from './markdown.js';
 import { enhanceSelect, syncSelect } from './select-menu.js';
-import { formatUsageSummary } from './usage.js';
+import { formatTimingSummary, formatUsageSummary } from './usage.js';
 import { animateEnter, animateExit, animateStaggerIn, attachPress, pulseBadge } from './motion.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -491,9 +491,15 @@ export function mountChat({ store, api, notice, handoff }) {
       }
       const footMeta = node('div', '', 'msg-foot-meta');
       const usageInfo = formatUsageSummary(e.usage);
-      if (usageInfo) {
-        const usageEl = node('span', usageInfo.text, 'msg-usage');
-        usageEl.title = '本轮用量：' + usageInfo.detail;
+      const timingInfo = formatTimingSummary(e.timing);
+      if (usageInfo || timingInfo) {
+        const metaText = [usageInfo?.text, timingInfo?.text].filter(Boolean).join(' · ');
+        const metaTitle = [
+          usageInfo ? '本轮用量：' + usageInfo.detail : '',
+          timingInfo ? '耗时明细：' + timingInfo.detail : '',
+        ].filter(Boolean).join('\n');
+        const usageEl = node('span', metaText, 'msg-usage');
+        usageEl.title = metaTitle;
         footMeta.append(usageEl);
       }
       footMeta.append(copyButton(() => e.text || '', '复制答复'));
@@ -537,6 +543,12 @@ export function mountChat({ store, api, notice, handoff }) {
   store.subscribe((s, type, id) => {
     if (id && id !== s.activeSessionId && type !== 'deleted') return;
     if (['models', 'providers', 'quota', 'diff'].includes(type)) return;
+    if (type === 'turn.stage') {
+      if (current && !current.hasText && !current.thinking && !current.tools && s.liveTurn?.stageLabel) {
+        setStatus(current, 'is-live', s.liveTurn.stageLabel);
+      }
+      return;
+    }
     const reset = active !== s.activeSessionId || type === 'detail';
     const near = reset || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 100;
     if (reset) {
