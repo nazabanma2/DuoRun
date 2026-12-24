@@ -4,6 +4,16 @@
 
 ---
 
+## [2.4.0] - 2026-12-24
+
+- **遵循 Apple Human Interface Guidelines (Layout) 重构前端空间与自适应布局**：
+  - **统一空间节律与同心圆角**：建立 4px/8px 空间刻度（`--space-1..6`）与同心圆角令牌（`--radius-sheet` / `--radius-card` / `--radius-control` / `--radius-pill`），统一侧栏、菜单、输入卡、消息卡、抽屉与弹窗的内外圆角与留白节奏。
+  - **视觉层级、分组与可读宽度对齐**：主阅读列收敛至 `780px`（`--readable-width`），对话顶栏 `.chat-head-inner` 与下方对话流、输入区严格垂直对齐；将「原目录 / 工作区 / 桌面端」收敛为柔和次级分组 `.head-util-group` 以突出「产物与差异」主入口；侧栏会话列表升级为 iOS Inset Grouped 内嵌分组风格；启用 `text-wrap: balance / pretty` 并在对话滚动区底部增加不遮挡焦点的柔和羽化过渡。
+  - **容器查询驱动自适应（Split View 体验）**：为 `.chat-pane` 引入命名容器查询 `@container chat-pane`，无论缩放窗口还是在宽屏下展开右侧差异抽屉挤压空间，欢迎页快捷卡、顶栏按钮标签与模型/接力设置网格均自动按容器实际宽度平滑重排。
+  - **安全区与 44pt 触控热区**：启用 `viewport-fit=cover` 与 `env(safe-area-inset-*)` 适配顶栏、工作区、输入底栏、抽屉与 Toast，补齐滚动容器 `scroll-padding` 防止焦点被遮挡，并在触屏指针（`pointer: coarse`）下自动将控件最小热区提升至 `44px`。
+
+---
+
 ## [2.3.0] - 2026-12-24
 
 - **集成 Motion（`motiondivision/motion@15.0.3`）离线物理弹簧动效引擎**：

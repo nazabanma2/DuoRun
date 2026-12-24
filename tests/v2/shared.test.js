@@ -12,7 +12,7 @@ const { normalizeUsage, mergeUsage } = require('../../app/server/shared/usage');
 const { pathToFileURL } = require('node:url');
 
 test('constants expose v2 release version and exact spec limits', () => {
-  assert.equal(VERSION, '2.3.0');
+  assert.equal(VERSION, '2.4.0');
   assert.equal(LIMITS.MAX_MESSAGE_CHARS, 50000);
   assert.equal(LIMITS.MAX_JSON_BYTES, 2 * 1024 * 1024);
   assert.equal(LIMITS.MAX_ATTACHMENT_BYTES, 5 * 1024 * 1024);

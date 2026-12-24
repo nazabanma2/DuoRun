@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DuoRun v2.3.0 · 双 AI 协作台</title>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>DuoRun v2.4.0 · 双 AI 协作台</title>
 <link rel="icon" href="/DuoRun.ico">
 <link rel="stylesheet" href="/styles/tokens.css">
 <link rel="stylesheet" href="/styles/layout.css">
@@ -13,7 +13,7 @@
 <header class="topbar"><div class="topbar-inner">
   <button type="button" id="nav-toggle" title="会话侧栏" aria-label="会话侧栏"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM9 5v14"/></svg></button><div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6H7v24h7L26 18 14 6Z" stroke="#58e6ca"/><path d="M23 6l10 12-10 12" stroke="#89aefc"/></svg>DuoRun<span>双 AI 桌面编程协作台</span></div>
   <div class="top-right"><span id="environment" role="status">正在连接</span>
-    <span class="badge" id="ver">v2.3.0</span>
+    <span class="badge" id="ver">v2.4.0</span>
     <button type="button" id="cmd-open" class="kbd-btn" title="快捷命令面板 (Ctrl+K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg>Ctrl+K</button>
     <div id="theme-switch" class="segmented" role="radiogroup" aria-label="外观模式">
       <button type="button" role="radio" data-theme="light" aria-checked="true" data-selected="true">浅色</button>
@@ -85,12 +85,16 @@
 
   <section class="chat-pane" aria-label="对话工作区">
     <header class="chat-head">
-      <div class="title-block"><h1 id="session-title">新会话</h1><button type="button" id="workspace-label" class="workspace-link" disabled>尚未选择项目</button></div>
-      <div class="actions">
-        <button type="button" id="open-source" title="打开原项目目录" hidden><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4M14 4h6v6M20 4 10 14"/></svg><span>原目录</span></button>
-        <button type="button" id="open-dir" title="打开工作区" hidden><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18V5h7l2 3h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/></svg><span>工作区</span></button>
-        <select id="desktop" aria-label="打开桌面端" hidden><option value="">桌面端</option><option value="agy">Antigravity</option><option value="codex">Codex</option></select>
-        <button type="button" id="diff-toggle" aria-expanded="false" aria-controls="diff-drawer" disabled><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M12 3v18M5.5 12h4M7.5 10v4M15 12h4"/></svg>产物与差异<span id="diff-count"></span></button>
+      <div class="chat-head-inner">
+        <div class="title-block"><h1 id="session-title">新会话</h1><button type="button" id="workspace-label" class="workspace-link" disabled>尚未选择项目</button></div>
+        <div class="actions">
+          <div class="head-util-group" role="group" aria-label="目录与桌面端">
+            <button type="button" id="open-source" title="打开原项目目录" hidden><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4M14 4h6v6M20 4 10 14"/></svg><span>原目录</span></button>
+            <button type="button" id="open-dir" title="打开工作区" hidden><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18V5h7l2 3h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/></svg><span>工作区</span></button>
+            <select id="desktop" aria-label="打开桌面端" hidden><option value="">桌面端</option><option value="agy">Antigravity</option><option value="codex">Codex</option></select>
+          </div>
+          <button type="button" id="diff-toggle" aria-expanded="false" aria-controls="diff-drawer" disabled><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M12 3v18M5.5 12h4M7.5 10v4M15 12h4"/></svg><span>产物与差异</span><span id="diff-count"></span></button>
+        </div>
       </div>
     </header>
     <div class="conversation-wrap">

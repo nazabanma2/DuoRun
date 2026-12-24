@@ -24,6 +24,7 @@
 - v2.1.1 优化 [markdown.js](../app/ui/modules/markdown.js) 与 [chat.css](../app/ui/styles/chat.css)，支持解析 `file:///` 本地链接与 `**...**` 等嵌套行内样式，将冗长路径折叠为可悬停查看、点击复制的紧凑文件胶囊（`.md-file-ref`）。
 - v2.2.0 落地省额度优化与增量交接（详见 [设计稿](superpowers/specs/2026-12-19-quota-saving-and-incremental-handoff-design.md)）：同助手续聊跳过重复交接、跨助手按 `meta.seenSeq` 做增量交接并排除本轮消息、`resolveFallbackHandoff` 兜底续聊失败/无续聊能力场景、交接预算上限 `16,000` 字符；新增 [usage.js](../app/server/shared/usage.js) 与 [app/ui/modules/usage.js](../app/ui/modules/usage.js) 在回复底部及 `relay.completed` 胶囊展示归一化用量；双核接力默认返修上限调为 `1` 并实时提示预计轮次。
 - v2.3.0 离线单文件集成 [motiondivision/motion](MOTION.md)（`motion@15.0.3` Vanilla ESM -> [app/ui/vendor/motion.js](../app/ui/vendor/motion.js)，MIT 许可，静态服务放行 `vendor/`），新增 [app/ui/modules/motion.js](../app/ui/modules/motion.js) 封装可中断物理弹簧动效与手势交互，全面升级下拉菜单、设置浮层、模态弹窗、命令面板、差异抽屉、窄屏侧栏、Toast、回到底部胶囊、新消息/审批卡、附件标签、欢迎页卡片、额度条与按钮按压触感，并完整保留液态丝绸光桥、主题圆形涟漪与点阵波浪。
+- v2.4.0 遵循 Apple HIG Layout 重构空间与自适应布局（详见 [设计稿](superpowers/specs/2026-12-24-apple-hig-layout-design.md)）：建立 4px/8px 空间与同心圆角令牌、主阅读列 `780px` 对齐对话顶栏 `.chat-head-inner` 与 `.head-util-group` 次级分组、侧栏 Inset Grouped 会话区、`.chat-pane` 命名 `@container` 容器查询适配 Split View / 差异抽屉展开、安全区 `viewport-fit=cover` + `env(safe-area-inset-*)`、`text-wrap: balance/pretty` 及 `pointer: coarse` 44px 触控热区。
 
 ## 验收
 

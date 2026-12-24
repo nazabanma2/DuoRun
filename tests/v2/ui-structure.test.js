@@ -55,6 +55,20 @@ test('v2 UI preserves DuoRun logo, BoardUI themes, v1.5.20 liquid silk conduit, 
   assert.ok(fs.existsSync(path.resolve('docs/MOTION-LICENSE.txt')));
   assert.match(selectMenu, /animateEnter/);
   assert.match(composer, /animateExit/);
+
+  // Apple HIG Layout tokens, concentric radii, container queries, safe areas & hierarchy
+  const layoutCss = fs.readFileSync(path.resolve('app/ui/styles/layout.css'), 'utf8');
+  const chatCss = fs.readFileSync(path.resolve('app/ui/styles/chat.css'), 'utf8');
+  assert.match(html, /viewport-fit=cover/);
+  assert.match(html, /class="chat-head-inner"/);
+  assert.match(html, /class="head-util-group"/);
+  assert.match(tokens, /--readable-width:780px/);
+  assert.match(tokens, /text-wrap:balance/);
+  assert.match(tokens, /@media\(pointer:coarse\)\{:root\{--target-min:44px\}\}/);
+  assert.match(layoutCss, /container:chat-pane \/ inline-size/);
+  assert.match(layoutCss, /@container chat-pane \(max-width:700px\)/);
+  assert.match(layoutCss, /safe-area-inset-bottom/);
+  assert.match(chatCss, /@container chat-pane \(max-width:600px\)/);
 });
 
 test('Motion wrapper exports physics presets and degrades safely without browser WAAPI', async () => {
