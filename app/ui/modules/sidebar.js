@@ -1,3 +1,5 @@
+import { animateEnter, animateExit, animateMeterWidth, closeDialogAnimated, openDialogAnimated } from './motion.js';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const $ = id => document.getElementById(id);
 
@@ -30,7 +32,7 @@ function setQuotaMeter(txtEl, fillEl, pct, label) {
     txtEl.className = 'quota-val' + tone;
   }
   if (fillEl) {
-    fillEl.style.width = v + '%';
+    animateMeterWidth(fillEl, v);
     fillEl.className = 'quota-fill' + (hasNum ? (v <= 10 ? ' low' : v <= 30 ? ' warn' : '') : '');
   }
 }
@@ -61,15 +63,30 @@ function renderQuotaDual(prefix, fiveHour, weekly, fallback, resets = {}) {
 
 export function mountSidebar({ store, api, select, notice, createSession }) {
   const sidebar = $('sidebar'), dialog = $('new-session');
+  function closeSidebarDrawer() {
+    if (!sidebar.classList.contains('open')) return;
+    if (window.innerWidth <= 860) {
+      animateExit(sidebar, { x: -20, y: 0, scale: 0.99, duration: 0.14 }).then(done => {
+        if (done) {
+          sidebar.classList.remove('open');
+          syncScrim();
+        }
+      });
+    } else {
+      sidebar.classList.remove('open');
+      syncScrim();
+    }
+  }
   $('nav-toggle').onclick = () => {
-    sidebar.classList.toggle('open');
+    if (sidebar.classList.contains('open')) return closeSidebarDrawer();
+    sidebar.classList.add('open');
     syncScrim();
+    if (window.innerWidth <= 860) animateEnter(sidebar, { preset: 'drawer', x: -24, y: 0, scale: 0.99 });
   };
   document.addEventListener('pointerdown', e => {
     if (!sidebar.classList.contains('open')) return;
     if (!sidebar.contains(e.target) && !e.target.closest('#nav-toggle')) {
-      sidebar.classList.remove('open');
-      syncScrim();
+      closeSidebarDrawer();
     }
   });
   function syncNewSessionMode() {
@@ -91,7 +108,7 @@ export function mountSidebar({ store, api, select, notice, createSession }) {
   $('create').onclick = () => {
     $('new-form').reset();
     syncNewSessionMode();
-    dialog.showModal();
+    openDialogAnimated(dialog);
   };
   $('source').oninput = syncNewSessionMode;
   for (const radio of $('new-form').querySelectorAll('input[name="workspaceMode"]')) {
@@ -115,7 +132,7 @@ export function mountSidebar({ store, api, select, notice, createSession }) {
     $('create-confirm').disabled = true;
     try {
       const id = await createSession({ title, sourceDir, bringDirty: $('bring-dirty').checked, workspaceMode });
-      dialog.close();
+      await closeDialogAnimated(dialog);
       await select(id);
       $('composer-input').focus();
     } catch (err) { notice(err.message); }
@@ -141,7 +158,7 @@ export function mountSidebar({ store, api, select, notice, createSession }) {
         $('delete-summary').textContent = '「' + item.title + '」工作区有 ' + diff.summary.total + ' 个变更文件。';
         $('delete-note').textContent = '两种方式都会移除本会话的附件、事件和回写备份，无法再撤销回写。不会删除原项目。';
       }
-      deletion.showModal();
+      openDialogAnimated(deletion);
     } catch (err) { notice(err.message); }
   }
   $('delete-form').onsubmit = async e => {
@@ -151,7 +168,7 @@ export function mountSidebar({ store, api, select, notice, createSession }) {
     $('delete-confirm').disabled = true;
     try {
       await api.del('/api/sessions/' + target, { cleanupWorkspace: mode, confirm: true });
-      deletion.close();
+      await closeDialogAnimated(deletion);
       store.applyStreamEvent(target, { type: 'session.deleted' });
       if (!store.getState().activeSessionId) await select(store.getState().sessions[0]?.id || null);
     } catch (err) { notice(err.message); }

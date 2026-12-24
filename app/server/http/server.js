@@ -13,7 +13,7 @@ const types = { '.html':'text/html; charset=utf-8','.css':'text/css; charset=utf
   '.js':'text/javascript; charset=utf-8','.ico':'image/x-icon','.png':'image/png','.svg':'image/svg+xml' };
 function serveStatic(res,uiDir,pathname) {
   const rel = pathname === '/' ? 'index.html':pathname.slice(1);
-  if (!/^(?:index\.html|DuoRun\.ico|styles\/[\w-]+\.css|modules\/[\w-]+\.js|assets\/[\w-]+\.(?:png|svg))$/.test(rel))
+  if (!/^(?:index\.html|DuoRun\.ico|styles\/[\w-]+\.css|modules\/[\w-]+\.js|vendor\/[\w-]+\.js|assets\/[\w-]+\.(?:png|svg))$/.test(rel))
     return res.writeHead(404).end();
   try {
     const data = fs.readFileSync(resolveSubPath(uiDir,rel));

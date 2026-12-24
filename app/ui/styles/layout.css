@@ -211,25 +211,25 @@ summary{cursor:pointer}
 }
 #chat-timeline,#gate,.compose-area{width:min(100%,860px);margin-inline:auto}
 
-/* Floating Scroll-to-Bottom Pill */
+/* Floating Scroll-to-Bottom Pill (centered via inset margin so Motion owns transform) */
 #scroll-bottom{
-  position:absolute;left:50%;bottom:14px;z-index:var(--z-sticky);
-  transform:translate(-50%,14px) scale(.92);opacity:0;pointer-events:none;
+  position:absolute;left:0;right:0;margin-inline:auto;width:fit-content;bottom:14px;z-index:var(--z-sticky);
+  opacity:0;pointer-events:none;
   height:34px;padding:0 14px;border-radius:999px;gap:6px;
   background:var(--bg-popover);border:1px solid var(--line-strong);
   box-shadow:var(--shadow-dropdown),var(--rim-highlight);
   backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
   color:var(--text-primary);font-size:12px;font-weight:500;
-  transition:opacity var(--dur-mid) var(--ease-out),transform var(--dur-mid) var(--ease-spring),background-color var(--dur-fast) var(--ease-out);
+  transition:background-color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out);
+  will-change:transform,opacity;
 }
-#scroll-bottom.is-visible{opacity:1;transform:translate(-50%,0) scale(1);pointer-events:auto}
-#scroll-bottom:hover{background:var(--bg-surface);transform:translate(-50%,-1px) scale(1.01)}
+#scroll-bottom.is-visible{opacity:1;pointer-events:auto}
+#scroll-bottom:hover{background:var(--bg-surface);border-color:var(--line-strong)}
 #scroll-bottom svg{width:14px;height:14px}
 
 /* Welcome Hero */
 #welcome{
   margin:auto;text-align:center;padding:24px 8px 28px;max-width:740px;width:100%;
-  animation:msgEnter 360ms var(--ease-out) both;
 }
 .pair{
   display:flex;align-items:center;justify-content:center;margin:0 auto 24px;
@@ -268,14 +268,15 @@ summary{cursor:pointer}
   gap:8px;padding:14px 15px;border-radius:16px;white-space:normal;
   background:var(--bg-card-glass);border:1px solid var(--line);
   box-shadow:var(--shadow-xs),var(--rim-highlight);
-  transition:transform var(--dur-mid) var(--ease-spring),border-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-mid) var(--ease-spring),background-color var(--dur-fast) var(--ease-out);
+  transition:border-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-mid) var(--ease-spring),background-color var(--dur-fast) var(--ease-out);
+  will-change:transform;
 }
 .suggestions button:hover:not(:disabled){
-  transform:translateY(-3px);background:var(--bg-surface);
+  background:var(--bg-surface);
   border-color:color-mix(in srgb,var(--accent) 36%,var(--line));
   box-shadow:var(--shadow-card);
 }
-.suggestions button:active:not(:disabled){transform:translateY(-1px) scale(.985)}
+.suggestions button:active:not(:disabled){transform:none}
 .suggestions .sug-head{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--text-primary)}
 .suggestions .sug-icon{
   width:28px;height:28px;border-radius:9px;display:grid;place-items:center;flex:none;
@@ -290,7 +291,7 @@ summary{cursor:pointer}
 .diff-drawer{
   display:flex;flex-direction:column;width:min(430px,96vw);flex:none;gap:12px;padding:16px;
   box-shadow:var(--shadow-sidebar),var(--rim-highlight);
-  animation:drawerSlide 240ms var(--ease-out);
+  will-change:transform,opacity;
 }
 .diff-drawer-head{display:flex;align-items:center;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .diff-drawer-head h2{margin-right:auto;font-size:15.5px;font-weight:650}
@@ -311,7 +312,19 @@ dialog{
   padding:22px;color:inherit;background:var(--bg-popover);width:min(470px,94vw);
   box-shadow:var(--shadow-dropdown),var(--rim-highlight);border:1px solid var(--line-strong);
 }
-dialog::backdrop{background:rgba(7,10,18,.52);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+dialog::backdrop{
+  background:rgba(7,10,18,0);backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px);
+  transition:background-color .18s var(--ease-out),backdrop-filter .18s var(--ease-out),display .18s,overlay .18s;
+  transition-behavior:allow-discrete;
+}
+dialog[open]:not([data-closing])::backdrop{
+  background:rgba(7,10,18,.52);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+@starting-style{
+  dialog[open]:not([data-closing])::backdrop{
+    background:rgba(7,10,18,0);backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px);
+  }
+}
 dialog form{display:grid;gap:13px;overflow-wrap:anywhere}
 dialog label{display:grid;gap:6px;font-size:13px;font-weight:500}
 dialog form>.row>input{flex:1}
@@ -366,19 +379,19 @@ dialog .row button[data-close]:hover{background:var(--bg-hover)}
 #commands .cmd-tag{font-size:11px;color:var(--text-muted);font-weight:400}
 #commands .cmd-empty{padding:22px 12px;text-align:center;color:var(--text-muted);font-size:13px}
 
-/* Floating Toast */
+/* Floating Toast (centered via inset margin so Motion owns transform) */
 #toast{
-  position:fixed;z-index:var(--z-toast);max-width:min(90vw,640px);
-  left:50%;top:70px;transform:translate(-50%,-10px) scale(.96);opacity:0;pointer-events:none;
+  position:fixed;z-index:var(--z-toast);max-width:min(90vw,640px);width:fit-content;
+  left:0;right:0;margin-inline:auto;top:70px;opacity:0;pointer-events:none;
   padding:10px 16px;border-radius:13px;
   background:var(--bg-popover);color:var(--text-primary);
   border:1px solid var(--line-strong);
   box-shadow:var(--shadow-dropdown),var(--rim-highlight);
   backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
   font-size:13px;font-weight:500;overflow-wrap:anywhere;
-  transition:opacity var(--dur-mid) var(--ease-out),transform var(--dur-mid) var(--ease-spring);
+  will-change:transform,opacity;
 }
-#toast.is-visible{opacity:1;transform:translate(-50%,0) scale(1);pointer-events:auto}
+#toast.is-visible{opacity:1;pointer-events:auto}
 
 /* Responsive Breakpoints */
 @media(max-width:1180px){
@@ -396,7 +409,7 @@ dialog .row button[data-close]:hover{background:var(--bg-hover)}
     display:none;position:fixed;z-index:var(--z-drawer);top:62px;bottom:10px;left:10px;
     background:var(--bg-popover);box-shadow:var(--shadow-dropdown),var(--rim-highlight);
   }
-  .sidebar.open{display:flex;animation:popReveal var(--dur-mid) var(--ease-out)}
+  .sidebar.open{display:flex}
   main{padding:10px}
   .chat-pane{padding:0}
   .suggestions{grid-template-columns:1fr}

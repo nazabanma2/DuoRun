@@ -1,6 +1,7 @@
 import { renderMarkdown } from './markdown.js';
 import { enhanceSelect, syncSelect } from './select-menu.js';
 import { formatUsageSummary } from './usage.js';
+import { animateEnter, animateExit, animateStaggerIn, attachPress, pulseBadge } from './motion.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const $ = id => document.getElementById(id);
@@ -37,6 +38,7 @@ function button(label, handler, cls) {
   const el = node('button', label, cls);
   el.type = 'button';
   el.onclick = handler;
+  attachPress(el);
   return el;
 }
 
@@ -45,6 +47,7 @@ function copyButton(getText, label = '复制') {
   btn.type = 'button';
   btn.title = label;
   btn.setAttribute('aria-label', label);
+  attachPress(btn, { scale: 0.94 });
   const copyPaths = ['M8 8h11v12H8z', 'M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1'];
   const checkPaths = ['M5 13l4 4L19 7'];
   const render = copied => {
@@ -94,7 +97,7 @@ function buildErrorPanel(rawText) {
 
 export function mountChat({ store, api, notice, handoff }) {
   const timeline = $('chat-timeline'), scroller = $('conversation'), gate = $('gate'), scrollBtn = $('scroll-bottom');
-  let rendered = 0, current = null, active = null, lastGate = '', partial = '', frame, isReplaying = false;
+  let rendered = 0, current = null, active = null, lastGate = '', partial = '', frame, isReplaying = false, scrollPillVisible = false;
 
   const desktopSelect = $('desktop');
   enhanceSelect(desktopSelect, {
@@ -114,7 +117,17 @@ export function mountChat({ store, api, notice, handoff }) {
   function updateScrollBtn() {
     if (!scrollBtn) return;
     const dist = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
-    scrollBtn.classList.toggle('is-visible', dist > 150 && !!timeline.childElementCount);
+    const next = dist > 150 && !!timeline.childElementCount;
+    if (next === scrollPillVisible) return;
+    scrollPillVisible = next;
+    if (next) {
+      scrollBtn.classList.add('is-visible');
+      animateEnter(scrollBtn, { preset: 'toast', y: 12, scale: 0.9, clearAfter: false });
+    } else {
+      animateExit(scrollBtn, { y: 10, scale: 0.9, duration: 0.13 }).then(done => {
+        if (done && !scrollPillVisible) scrollBtn.classList.remove('is-visible');
+      });
+    }
   }
   scroller.addEventListener('scroll', updateScrollBtn, { passive: true });
   if (scrollBtn) {
@@ -245,6 +258,7 @@ export function mountChat({ store, api, notice, handoff }) {
     const body = node('div', '', 'msg-body');
     card.append(header, details, skeleton, body);
     timeline.append(card);
+    if (!isReplaying) animateEnter(card, { preset: 'card', y: 12, scale: 0.985 });
 
     current = {
       card, body, details, traceBody, summaryText, summaryMeta, status, skeleton,
@@ -285,9 +299,16 @@ export function mountChat({ store, api, notice, handoff }) {
       }
       card.append(copyButton(() => e.text || '', '复制'));
       timeline.append(card);
+      if (!isReplaying) animateEnter(card, { preset: 'card', y: 10, scale: 0.98 });
     }
     if (e.type === 'turn.started') beginTurn(e);
-    if (e.type === 'diff.updated') $('diff-count').textContent = e.summary.total ? String(e.summary.total) : '';
+    if (e.type === 'diff.updated') {
+      const countEl = $('diff-count');
+      const nextCount = e.summary.total ? String(e.summary.total) : '';
+      const changed = countEl.textContent !== nextCount;
+      countEl.textContent = nextCount;
+      if (changed && nextCount) pulseBadge(countEl);
+    }
 
     if (e.type === 'turn.error') {
       const msg = [e.message, e.text || e.reason].filter(Boolean).join(' · ') || '执行失败';
@@ -304,6 +325,7 @@ export function mountChat({ store, api, notice, handoff }) {
         const alertBox = node('div', '', 'timeline-alert is-error' + (isReplaying ? '' : ' is-new'));
         alertBox.append(buildErrorPanel(msg));
         timeline.append(alertBox);
+        if (!isReplaying) animateEnter(alertBox, { preset: 'card', y: 8, scale: 0.985 });
       }
       return;
     }
@@ -343,12 +365,14 @@ export function mountChat({ store, api, notice, handoff }) {
         const box = node('div', '', 'timeline-alert is-warn' + (isReplaying ? '' : ' is-new'));
         box.append(svg(['M12 9v4', 'M12 17h.01', 'M10.3 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z'], 'err-svg'), node('span', text));
         timeline.append(box);
+        if (!isReplaying) animateEnter(box, { preset: 'card', y: 8, scale: 0.985 });
       } else {
         const tone = e.type === 'workspace.apply' || (e.type === 'relay.completed' && e.outcome !== 'cancel') ? 'ok' :
           e.conflicts?.length ? 'warn' : 'info';
         const pill = buildSystemDivider(text, tone);
         if (relayUsage?.detail) pill.title = '本趟接力累计用量：' + relayUsage.detail;
         timeline.append(pill);
+        if (!isReplaying) animateEnter(pill, { preset: 'popover', y: 6, scale: 0.95 });
       }
     }
 
@@ -462,6 +486,7 @@ export function mountChat({ store, api, notice, handoff }) {
         if (mini) btn.append(mini);
         btn.append(node('span', '交给 ' + names[other] + ' ' + verb));
         btn.onclick = () => handoff(other, mode, e);
+        attachPress(btn, { scale: 0.96 });
         actions.append(btn);
       }
       const footMeta = node('div', '', 'msg-foot-meta');
@@ -506,6 +531,7 @@ export function mountChat({ store, api, notice, handoff }) {
     }
     card.append(head, input, actions);
     gate.append(card);
+    animateEnter(card, { preset: 'card', y: 14, scale: 0.975 });
   }
 
   store.subscribe((s, type, id) => {
@@ -523,7 +549,13 @@ export function mountChat({ store, api, notice, handoff }) {
     isReplaying = reset;
     for (; rendered < s.events.length; rendered++) processEvent(s.events[rendered], s);
     isReplaying = false;
-    $('welcome').hidden = !!timeline.childElementCount;
+    const welcomeEl = $('welcome');
+    const wasWelcomeHidden = welcomeEl.hidden;
+    welcomeEl.hidden = !!timeline.childElementCount;
+    if (wasWelcomeHidden && !welcomeEl.hidden) {
+      animateEnter(welcomeEl, { preset: 'card', y: 12, scale: 0.985 });
+      animateStaggerIn(welcomeEl.querySelectorAll('.suggestions button'), { y: 12, scale: 0.96, step: 0.055, maxItems: 3, preset: 'card' });
+    }
     renderGate(s);
     if (near) scroller.scrollTop = scroller.scrollHeight;
     updateScrollBtn();

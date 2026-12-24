@@ -43,9 +43,14 @@ test('end-to-end HTTP v2 lifecycle: create session, upload 5MB-capable attachmen
   const hdrs = { 'X-DuoRun': token, Origin: origin, 'Content-Type': 'application/json' };
 
   try {
-    // Unauthorized request must return 403; static traversal must fail with 403/404
+    // Unauthorized request must return 403; static traversal must fail with 403/404; vendored Motion ESM is served cleanly
     assert.equal((await fetch(`${origin}/api/health`)).status, 403);
     assert.ok([403, 404].includes((await fetch(`${origin}/modules/../../server/index.js`)).status));
+    assert.ok([403, 404].includes((await fetch(`${origin}/vendor/../server/index.js`)).status));
+    const motionRes = await fetch(`${origin}/vendor/motion.js`);
+    assert.equal(motionRes.status, 200);
+    assert.match(motionRes.headers.get('content-type') || '', /text\/javascript/);
+    assert.match(await motionRes.text(), /motiondivision\/motion/);
     const h = await fetch(`${origin}/api/health`, { headers: { 'X-DuoRun': token } });
     assert.equal(h.status, 200);
     assert.equal((await h.json()).offline, true);

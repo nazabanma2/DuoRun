@@ -126,8 +126,7 @@ textarea::placeholder,input::placeholder{color:var(--text-muted)}
   background:var(--bg-popover);border:1px solid var(--line-strong);
   box-shadow:var(--shadow-dropdown),var(--rim-highlight);
   max-height:min(62dvh,480px);overflow-y:auto;overscroll-behavior:contain;
-  border-radius:18px;
-  animation:popReveal 190ms var(--ease-out);
+  border-radius:18px;transform-origin:bottom left;will-change:transform,opacity;
 }
 .settings-head{
   display:flex;align-items:center;justify-content:space-between;gap:12px;

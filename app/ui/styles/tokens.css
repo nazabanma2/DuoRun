@@ -208,7 +208,7 @@ button,select{
 button,.row,.actions,label:has(input[type=checkbox]),label:has(input[type=radio]){display:flex;align-items:center;gap:8px}
 button{justify-content:center;font-weight:500;white-space:nowrap}
 button:hover:not(:disabled),select:hover:not(:disabled){background-color:var(--bg-secondary);border-color:var(--line-strong);box-shadow:var(--shadow-xs)}
-button:active:not(:disabled){transform:scale(.975)}
+button:active:not(:disabled):not([data-motion-press="1"]){transform:scale(.975)}
 button.primary{
   background:linear-gradient(180deg,#147DF2,#0867D6);color:#fff;
   box-shadow:var(--shadow-primary);border-color:transparent;font-weight:600;
@@ -284,7 +284,7 @@ small,kbd{font-family:inherit;font-size:12px;color:var(--text-muted)}
 .ui-select-trigger[data-tone="review"] .ui-select-lead{color:var(--indigo-text)}
 .ui-select-trigger[data-tone="relay"] .ui-select-lead{color:var(--indigo-text)}
 
-/* Floating Portal Menu Panel */
+/* Floating Portal Menu Panel (spring entry/exit driven by Motion) */
 .ui-menu-portal{position:fixed;inset:0;pointer-events:none;z-index:var(--z-menu)}
 .ui-menu-panel{
   position:fixed;pointer-events:auto;overflow-y:auto;overscroll-behavior:contain;
@@ -294,17 +294,10 @@ small,kbd{font-family:inherit;font-size:12px;color:var(--text-muted)}
   box-shadow:var(--shadow-dropdown),var(--rim-highlight);
   backdrop-filter:saturate(180%) blur(24px);
   -webkit-backdrop-filter:saturate(180%) blur(24px);
-  opacity:0;transform:translateY(6px) scale(.97);transform-origin:top center;
-  transition:opacity 170ms var(--ease-out),transform 200ms var(--ease-out);
+  transform-origin:top center;will-change:transform,opacity;
 }
-.ui-menu-panel[data-placement="top"]{transform:translateY(-6px) scale(.97);transform-origin:bottom center}
-.ui-menu-panel.is-visible{opacity:1;transform:translateY(0) scale(1)}
-.ui-menu-panel.is-closing{
-  opacity:0;transform:translateY(4px) scale(.975);
-  transition:opacity 110ms var(--ease-in),transform 120ms var(--ease-in);
-  pointer-events:none;
-}
-.ui-menu-panel[data-placement="top"].is-closing{transform:translateY(-4px) scale(.975)}
+.ui-menu-panel[data-placement="top"]{transform-origin:bottom center}
+.ui-menu-panel.is-closing{pointer-events:none}
 
 .ui-menu-option{
   width:100%;display:flex;align-items:center;gap:10px;text-align:left;justify-content:flex-start;
@@ -342,12 +335,7 @@ small,kbd{font-family:inherit;font-size:12px;color:var(--text-muted)}
 }
 .ui-menu-option.is-selected .ui-menu-check{opacity:1;transform:scale(1)}
 
-/* Core Motion Keyframes (kept active on Windows even with MinAnimate=0) */
-@keyframes msgEnter{from{opacity:0;transform:translateY(10px) scale(.992)}to{opacity:1;transform:none}}
-@keyframes dialogEnter{from{opacity:0;transform:translateY(10px) scale(.965)}to{opacity:1;transform:none}}
-@keyframes drawerSlide{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+/* Core Utility Keyframes (interactive spring motion handled by Motion) */
 @keyframes popReveal{from{opacity:0;transform:translateY(6px) scale(.975)}to{opacity:1;transform:none}}
 @keyframes shimmerSlide{0%{background-position:200% 0}100%{background-position:-200% 0}}
 @keyframes spinSmooth{to{transform:rotate(360deg)}}
-dialog[open]{animation:dialogEnter var(--dur-mid) var(--ease-out)}
-.message.is-new,.gate-card{animation:msgEnter 260ms var(--ease-out)}

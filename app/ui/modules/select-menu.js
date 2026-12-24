@@ -1,3 +1,5 @@
+import { animateEnter, animateExit, animateStaggerIn, attachPress } from './motion.js';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const registry = new WeakMap();
 let portal = null;
@@ -91,7 +93,6 @@ export function enhanceSelect(select, config = {}) {
 
   let panel = null;
   let open = false;
-  let closeTimer = null;
   let focusedIndex = -1;
   let optionNodes = [];
 
@@ -304,7 +305,6 @@ export function enhanceSelect(select, config = {}) {
   function openMenu() {
     if (select.disabled || open) return;
     if (activeMenu && activeMenu !== api) activeMenu.close({ restoreFocus: false });
-    clearTimeout(closeTimer);
     open = true;
     activeMenu = api;
     trigger.setAttribute('aria-expanded', 'true');
@@ -312,19 +312,15 @@ export function enhanceSelect(select, config = {}) {
 
     panel = document.createElement('div');
     panel.id = listId;
-    panel.className = 'ui-menu-panel';
+    panel.className = 'ui-menu-panel is-visible';
     panel.setAttribute('role', 'listbox');
     if (ariaLabel) panel.setAttribute('aria-label', ariaLabel);
     renderOptions();
     getPortal().append(panel);
     positionPanel();
-
-    requestAnimationFrame(() => {
-      if (panel && open) {
-        positionPanel();
-        panel.classList.add('is-visible');
-      }
-    });
+    const isTop = panel.dataset.placement === 'top';
+    animateEnter(panel, { preset: 'popover', y: isTop ? 8 : -8, scale: 0.965 });
+    animateStaggerIn(optionNodes, { y: 4, scale: 0.99, step: 0.015, maxItems: 8, preset: 'popover' });
 
     document.addEventListener('pointerdown', onGlobalPointerDown, true);
     document.addEventListener('keydown', onGlobalKeyDown, true);
@@ -347,9 +343,10 @@ export function enhanceSelect(select, config = {}) {
     const closing = panel;
     panel = null;
     if (closing) {
+      const isTop = closing.dataset.placement === 'top';
       closing.classList.remove('is-visible');
       closing.classList.add('is-closing');
-      closeTimer = setTimeout(() => closing.remove(), 140);
+      animateExit(closing, { y: isTop ? 5 : -5, scale: 0.97, duration: 0.11 }).then(() => closing.remove());
     }
     if (restoreFocus) trigger.focus();
   }
@@ -376,6 +373,7 @@ export function enhanceSelect(select, config = {}) {
   select.addEventListener('change', sync);
 
   const api = { wrapper, trigger, sync, open: openMenu, close };
+  attachPress(trigger, { scale: 0.98 });
   registry.set(select, api);
   sync();
   return api;

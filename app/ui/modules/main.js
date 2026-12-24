@@ -6,21 +6,26 @@ import { mountDiffDrawer } from './diff-drawer.js';
 import { mountSidebar } from './sidebar.js';
 import { initAmbientMotion } from './ambient.js';
 import { applyTheme, initTheme } from './theme.js';
+import { animateEnter, animateExit, animateStaggerIn, bindPressFeedback, closeDialogAnimated, enhanceDialog, openDialogAnimated } from './motion.js';
 
 const $ = id => document.getElementById(id);
-let toastTimer, toastHideTimer;
+let toastTimer;
 
 function notice(text) {
   if (document.querySelector('dialog[open]')) { alert(text); return; }
   const el = $('toast');
   clearTimeout(toastTimer);
-  clearTimeout(toastHideTimer);
   el.textContent = text;
   el.hidden = false;
-  requestAnimationFrame(() => el.classList.add('is-visible'));
+  el.classList.add('is-visible');
+  animateEnter(el, { preset: 'toast', y: -12, scale: 0.94, clearAfter: false });
   toastTimer = setTimeout(() => {
-    el.classList.remove('is-visible');
-    toastHideTimer = setTimeout(() => { el.hidden = true; }, 220);
+    animateExit(el, { y: -8, scale: 0.95, duration: 0.15 }).then(done => {
+      if (done) {
+        el.classList.remove('is-visible');
+        el.hidden = true;
+      }
+    });
   }, 4600);
 }
 
@@ -49,7 +54,7 @@ function palette(store, select) {
       badge.className = 'cmd-tag';
       badge.textContent = tag;
       b.append(title, badge);
-      b.onclick = () => { box.close(); action(); };
+      b.onclick = () => { closeDialogAnimated(box); action(); };
       commands.append(b);
     }
     if (!commands.childElementCount) {
@@ -59,7 +64,14 @@ function palette(store, select) {
       commands.append(empty);
     }
   }
-  $('cmd-open').onclick = () => { input.value = ''; render(); box.showModal(); input.focus(); };
+  enhanceDialog(box, { lightDismiss: true });
+  $('cmd-open').onclick = () => {
+    input.value = '';
+    render();
+    openDialogAnimated(box);
+    animateStaggerIn(commands.querySelectorAll('button'), { y: 5, scale: 0.99, step: 0.014, maxItems: 8, preset: 'popover' });
+    input.focus();
+  };
   input.oninput = render;
   box.onkeydown = e => {
     if (e.key === 'Enter' && e.target === input) { e.preventDefault(); commands.querySelector('button')?.click(); }
@@ -126,9 +138,14 @@ async function boot() {
     $('scrim').classList.remove('is-active');
   });
 
-  document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
+  for (const dlg of document.querySelectorAll('dialog')) enhanceDialog(dlg, { lightDismiss: dlg.id === 'palette' });
+  document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => closeDialogAnimated(b.closest('dialog')); });
   for (const tile of document.querySelectorAll('[data-brand]'))
     tile.append(document.querySelector('[data-core="' + tile.dataset.brand + '"] img').cloneNode());
+  bindPressFeedback(document);
+  if (!$('welcome').hidden) {
+    animateStaggerIn(document.querySelectorAll('#welcome .suggestions button'), { y: 12, scale: 0.96, step: 0.055, maxItems: 3, preset: 'card' });
+  }
   sidebar.providers();
   sidebar.quota();
   await sessions();

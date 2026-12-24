@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { VERSION } = require('../../app/server/shared/constants');
 
 test('v2 UI preserves DuoRun logo, BoardUI themes, v1.5.20 liquid silk conduit, and zero-build ES module shell', () => {
@@ -49,4 +50,25 @@ test('v2 UI preserves DuoRun logo, BoardUI themes, v1.5.20 liquid silk conduit, 
   assert.match(html, /id="relay-hint"/);
   assert.match(chatView, /formatUsageSummary/);
   assert.match(chatView, /msg-usage/);
+  assert.ok(fs.existsSync(path.resolve('app/ui/vendor/motion.js')));
+  assert.ok(fs.existsSync(path.resolve('docs/MOTION.md')));
+  assert.ok(fs.existsSync(path.resolve('docs/MOTION-LICENSE.txt')));
+  assert.match(selectMenu, /animateEnter/);
+  assert.match(composer, /animateExit/);
+});
+
+test('Motion wrapper exports physics presets and degrades safely without browser WAAPI', async () => {
+  const mod = await import(pathToFileURL(path.resolve('app/ui/modules/motion.js')).href);
+  assert.equal(typeof mod.animate, 'function');
+  assert.equal(typeof mod.spring, 'function');
+  assert.equal(typeof mod.stagger, 'function');
+  assert.equal(typeof mod.hover, 'function');
+  assert.equal(typeof mod.press, 'function');
+  assert.equal(mod.SPRINGS.popover.type, 'spring');
+  const fakeEl = { dataset: {}, style: { removeProperty() {} } };
+  const ctrl = mod.animateEnter(fakeEl);
+  await ctrl.finished;
+  assert.equal(await mod.animateExit(fakeEl), true);
+  mod.animateMeterWidth(fakeEl, 75);
+  assert.equal(fakeEl.style.width, '75%');
 });

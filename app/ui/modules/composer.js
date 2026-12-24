@@ -1,5 +1,6 @@
 import { buildModelMenu, effortLabel } from './model-menu.js';
 import { closeAllMenus, enhanceSelect, syncSelect } from './select-menu.js';
+import { animateEnter, animateExit, attachPress } from './motion.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const $ = id => document.getElementById(id);
@@ -251,13 +252,24 @@ export function mountComposer({ api, store, select, createSession, notice }) {
   $('model-refresh').onclick = () => loadModels(true);
 
   function showSettings(show) {
-    if (!show) closeAllMenus();
-    settings.hidden = !show;
-    $('settings-toggle').setAttribute('aria-expanded', String(show));
-    if (show && (!store.getState().models.agy || !store.getState().models.codex)) loadModels(false);
+    if (!show) {
+      closeAllMenus();
+      $('settings-toggle').setAttribute('aria-expanded', 'false');
+      if (!settings.hidden) {
+        animateExit(settings, { y: 8, scale: 0.975, duration: 0.12 }).then(done => {
+          if (done) settings.hidden = true;
+        });
+      }
+      return;
+    }
+    const wasHidden = settings.hidden || settings.dataset.closing === '1';
+    settings.hidden = false;
+    $('settings-toggle').setAttribute('aria-expanded', 'true');
+    if (wasHidden) animateEnter(settings, { preset: 'popover', y: 10, scale: 0.97 });
+    if (!store.getState().models.agy || !store.getState().models.codex) loadModels(false);
   }
 
-  $('settings-toggle').onclick = () => showSettings(settings.hidden);
+  $('settings-toggle').onclick = () => showSettings(settings.hidden || settings.dataset.closing === '1');
   document.addEventListener('pointerdown', e => {
     if (settings.hidden) return;
     if (!settings.contains(e.target) && !e.target.closest('#settings-toggle') && !e.target.closest('.ui-menu-portal')) {
@@ -271,7 +283,7 @@ export function mountComposer({ api, store, select, createSession, notice }) {
     }
   });
 
-  function renderChips() {
+  function renderChips(addedItem = null) {
     $('chips').replaceChildren(...attachments.map(item => {
       const btn = document.createElement('button'), label = document.createElement('span');
       btn.type = 'button';
@@ -284,10 +296,14 @@ export function mountComposer({ api, store, select, createSession, notice }) {
         btn.append(image);
       }
       btn.append(label, '×');
+      attachPress(btn, { scale: 0.95 });
+      if (item === addedItem) animateEnter(btn, { preset: 'popover', y: 4, scale: 0.88 });
       btn.onclick = () => {
-        attachments = attachments.filter(a => a !== item);
-        if (item.preview) URL.revokeObjectURL(item.preview);
-        renderChips();
+        animateExit(btn, { y: 0, scale: 0.84, duration: 0.1 }).then(() => {
+          attachments = attachments.filter(a => a !== item);
+          if (item.preview) URL.revokeObjectURL(item.preview);
+          renderChips();
+        });
       };
       return btn;
     }));
@@ -310,7 +326,7 @@ export function mountComposer({ api, store, select, createSession, notice }) {
         if (attachment.isImage) attachment.preview = URL.createObjectURL(file);
         attachments.push(attachment);
         store.getState().detail?.attachments.push(attachment);
-        renderChips();
+        renderChips(attachment);
       }
     } catch (e) { notice(e.message); }
     finally { attaching = false; refreshControls(); }

@@ -1,3 +1,5 @@
+import { animateEnter, animateExit, animateStaggerIn, pulseBadge } from './motion.js';
+
 export function parseUnifiedDiff(patch) {
   const result = [];
   let oldLine, newLine;
@@ -139,8 +141,13 @@ export function mountDiffDrawer({ root, store, api, notice }) {
       }
       store.setDiff(id, diff);
       canUndo = detail.backups.some(b => !b.rolledBack);
-      $('diff-count').textContent = diff.summary.total ? String(diff.summary.total) : '';
+      const countEl = $('diff-count');
+      const nextCount = diff.summary.total ? String(diff.summary.total) : '';
+      const countChanged = countEl.textContent !== nextCount;
+      countEl.textContent = nextCount;
+      if (countChanged && nextCount) pulseBadge(countEl);
       files.replaceChildren(...diff.files.map(f => row(id, f)));
+      if (diff.files.length) animateStaggerIn(files.children, { y: 6, scale: 0.99, step: 0.02, maxItems: 10, preset: 'card' });
       if (!diff.files.length) {
         const empty = document.createElement('div');
         empty.className = 'diff-empty';
@@ -182,15 +189,21 @@ export function mountDiffDrawer({ root, store, api, notice }) {
   undo.onclick = () => submit('rollback');
   $('diff-refresh').onclick = refresh;
   $('diff-close').onclick = () => {
-    root.hidden = true;
     $('diff-toggle').setAttribute('aria-expanded', 'false');
-    syncScrim();
+    if (root.hidden) { syncScrim(); return; }
+    animateExit(root, { x: 24, y: 0, scale: 0.99, duration: 0.14 }).then(done => {
+      if (done) {
+        root.hidden = true;
+        syncScrim();
+      }
+    });
   };
   $('diff-toggle').onclick = () => {
-    if (!root.hidden) return $('diff-close').click();
+    if (!root.hidden && root.dataset.closing !== '1') return $('diff-close').click();
     root.hidden = false;
     $('diff-toggle').setAttribute('aria-expanded', 'true');
     syncScrim();
+    animateEnter(root, { preset: 'drawer', x: 28, y: 0, scale: 0.99 });
     refresh();
   };
   window.addEventListener('resize', syncScrim, { passive: true });

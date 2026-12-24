@@ -126,7 +126,7 @@ html.dark .core-eq i{background:var(--signal-hi);box-shadow:0 0 7px color-mix(in
 .core-slot .quota-val.warn{color:var(--text-notice)}
 .core-slot .quota-val.low{color:var(--danger-text)}
 .core-slot .quota-bar{height:4px;border-radius:999px;background:var(--bg-tertiary);overflow:hidden}
-.core-slot .quota-fill{display:block;height:100%;width:0;border-radius:inherit;background:var(--mint);transition:width .4s ease,background-color .3s ease}
+.core-slot .quota-fill{display:block;height:100%;width:0;border-radius:inherit;background:var(--mint);transition:background-color .3s ease}
 .core-slot .quota-fill.warn{background:var(--warn)}
 .core-slot .quota-fill.low{background:var(--danger)}
 
