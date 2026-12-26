@@ -5,7 +5,8 @@ const { randomBytes } = require('node:crypto');
 const { LIMITS, SESSIONS_DIR } = require('../shared/constants');
 const { clean } = require('../shared/redact');
 const { resolveSubPath, ensureDirectory, safeDirectory } = require('../shared/paths');
-const { atomicWrite } = require('../workspace/apply-engine');
+const { atomicWrite } = require('../shared/atomic-file');
+const { createEventLog } = require('./event-log');
 
 const validId = id => typeof id === 'string' && /^[a-f0-9]{32}$/.test(id);
 function sanitize(value) {
@@ -18,12 +19,12 @@ function sanitize(value) {
 
 function createSessionStore(sessionsDir = SESSIONS_DIR) {
   const root = ensureDirectory(sessionsDir);
-  const cursors = new Map();
   function dir(id) {
     if (!validId(id)) throw Error('无效会话编号');
     return resolveSubPath(root,id);
   }
   const file = (id,name) => resolveSubPath(dir(id),name);
+  const log = createEventLog(id=>file(id,'events.jsonl'));
   function create(meta) {
     fs.mkdirSync(dir(meta.id),{mode:0o700});
     for (const name of ['attachments','backups']) fs.mkdirSync(file(meta.id,name),{mode:0o700});
@@ -49,31 +50,10 @@ function createSessionStore(sessionsDir = SESSIONS_DIR) {
   }
   function deleteSessionDir(id) {
     fs.rmSync(safeDirectory(dir(id)),{recursive:true,maxRetries:3});
-    cursors.delete(id);
+    log.forget(id);
   }
-  function readEvents(id,afterSeq=0) {
-    const raw = fs.readFileSync(file(id,'events.jsonl'),'utf8');
-    const rows = [];
-    let seq = 0;
-    for (const line of raw.split('\n')) {
-      if (!line) continue;
-      let event;
-      try { event = JSON.parse(line); } catch { continue; } // preserve incomplete records on crash
-      if (!Number.isSafeInteger(event.seq) || event.seq <= seq) continue;
-      seq = event.seq;
-      if (seq > afterSeq) rows.push(event);
-    }
-    cursors.set(id,{seq,needsLine:!!raw && !raw.endsWith('\n')});
-    return rows;
-  }
-  function appendEvent(id,event) {
-    if (!cursors.has(id)) readEvents(id,Infinity);
-    const cursor = cursors.get(id);
-    const saved = { ...sanitize(event), sessionId:id, seq:cursor.seq+1, ts:Date.now() };
-    fs.appendFileSync(file(id,'events.jsonl'),(cursor.needsLine ? '\n':'') + JSON.stringify(saved) + '\n');
-    cursors.set(id,{seq:saved.seq,needsLine:false});
-    return saved;
-  }
+  const readEvents = log.read;
+  const appendEvent = (id,event) => log.append(id,sanitize(event));
   function listAttachments(id) {
     const index = file(id,'attachments.json');
     if (!fs.existsSync(index)) return [];

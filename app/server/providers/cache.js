@@ -1,7 +1,8 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const { ensureDirectory } = require('../shared/paths');
+const { resolveSubPath } = require('../shared/paths');
+const { atomicWrite } = require('../shared/atomic-file');
 const { clean } = require('../shared/redact');
 
 const SCHEMA_VERSION = 1;
@@ -9,11 +10,11 @@ const SCHEMA_VERSION = 1;
 function sanitizeCapabilities(caps) {
   if (!caps || typeof caps !== 'object') return null;
   return {
-    supportsReadOnly: !!caps.supportsReadOnly,
-    supportsDev: !!caps.supportsDev,
-    supportsMcpConfig: !!caps.supportsMcpConfig,
-    supportsNetworkToggle: !!caps.supportsNetworkToggle,
-    supportsResume: !!caps.supportsResume,
+    supportsReadOnly: caps.supportsReadOnly === true,
+    supportsDev: caps.supportsDev === true,
+    supportsMcpConfig: caps.supportsMcpConfig === true,
+    supportsNetworkToggle: caps.supportsNetworkToggle === true,
+    supportsResume: caps.supportsResume === true,
     reasons: Array.isArray(caps.reasons) ? caps.reasons.slice(0, 12).map(r => clean(String(r)).slice(0, 200)) : [],
   };
 }
@@ -74,7 +75,8 @@ function createProviderCache(cacheFile = '') {
   function read() {
     if (!cacheFile) return {};
     try {
-      const parsed = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+      const target = resolveSubPath(path.dirname(cacheFile),path.basename(cacheFile));
+      const parsed = JSON.parse(fs.readFileSync(target,'utf8'));
       if (!parsed || parsed.schemaVersion !== SCHEMA_VERSION || !parsed.providers || typeof parsed.providers !== 'object') {
         return {};
       }
@@ -111,27 +113,25 @@ function createProviderCache(cacheFile = '') {
     const next = { ...prev, fingerprint: fp };
     const bin = sanitizeBin(patch.bin);
     if (bin) next.bin = bin;
-    if (patch.probe) {
+    if (patch.probe === null) {
+      delete next.probe;
+      delete next.probeAt;
+    } else if (patch.probe) {
       const probe = sanitizeProbe(patch.probe);
       if (probe) {
         next.probe = probe;
         next.probeAt = Number.isFinite(patch.probeAt) ? Math.round(patch.probeAt) : Date.now();
       }
     }
-    if (patch.models) {
+    if (patch.models === null) delete next.models;
+    else if (patch.models) {
       const models = sanitizeModels(patch.models);
       if (models) next.models = models;
     }
     current[id] = next;
     const payload = JSON.stringify({ schemaVersion: SCHEMA_VERSION, providers: current }, null, 2);
-    const tmp = cacheFile + '.' + process.pid + '.' + Math.random().toString(16).slice(2, 8) + '.tmp';
-    try {
-      ensureDirectory(path.dirname(cacheFile));
-      fs.writeFileSync(tmp, payload, { encoding: 'utf8', mode: 0o600 });
-      fs.renameSync(tmp, cacheFile);
-    } catch {
-      try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {}
-    }
+    try { atomicWrite(cacheFile,payload,{mode:0o600}); }
+    catch { /* An unavailable cache must not block a live probe. */ }
   }
 
   return { read, writeProvider };
