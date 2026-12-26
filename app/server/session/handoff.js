@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const { clean } = require('../shared/redact');
+const { formatHandoff } = require('./handoff-text');
 
 function marker(t){
   const lines=String(t||'').trim().split(/\r?\n/);
@@ -36,60 +37,17 @@ function isSmallTextAttachment(att, bytes) {
     (TEXT_MIME_RE.test(att.mime || '') || TEXT_EXT_RE.test(att.name || ''));
 }
 
-function safeTail(str, maxLen) {
-  if (maxLen <= 0 || str.length <= maxLen) return maxLen <= 0 ? '' : str;
-  let start = str.length - maxLen;
-  const code = str.charCodeAt(start);
-  if (code >= 0xDC00 && code <= 0xDFFF && start + 1 < str.length) start++;
-  return str.slice(start);
-}
-
-function buildMessageBlocks(recentMessages, budget) {
-  if (!recentMessages.length || budget <= 0) return [];
-  const formatted = recentMessages.map(msg => '## ' + msg.who + '\n\n' + msg.text);
-  const kept = [];
-  let used = 0;
-  for (let i = formatted.length - 1; i >= 0; i--) {
-    const block = formatted[i];
-    const sep = kept.length ? 2 : 0;
-    if (used + sep + block.length <= budget) {
-      kept.push(block);
-      used += sep + block.length;
-    } else {
-      if (!kept.length) {
-        const prefix = '## ' + recentMessages[i].who + '\n\n（过长已截取尾部）\n';
-        const avail = Math.max(0, budget - prefix.length);
-        kept.push(avail > 0 ? prefix + safeTail(recentMessages[i].text, avail) : safeTail(block, budget));
-      }
-      break;
-    }
-  }
-  kept.reverse();
-  const omitted = formatted.length - kept.length;
-  if (omitted > 0) kept.unshift('（更早的 ' + omitted + ' 条历史消息已省略以节省额度）');
-  return kept;
-}
-
-function writeHandoffFile(manager,ws,{title,planText,recentMessages=[],diffSummary,reviewFeedback,evidenceText,incremental=false,maxChars=MAX_HANDOFF_CHARS}) {
-  const fixedHead = ['# ' + title];
-  if (incremental) fixedHead.push('（以下为自你上次发言以来的增量交接记录）');
-  if (planText) {
-    manager.syncInternalFile(ws,'plan.md',clean(planText));
-    fixedHead.push('## 方案\n\n' + planText);
-  }
-  const fixedTail = [];
-  if (diffSummary) fixedTail.push('## 工作区变动\n\n' + diffSummary);
-  if (reviewFeedback) fixedTail.push('## 审查与批注\n\n' + reviewFeedback);
-  if (evidenceText) fixedTail.push('## 测试证据\n\n' + evidenceText);
-  const fixedLen = [...fixedHead, ...fixedTail].join('\n\n').length;
-  const budget = Math.max(0, maxChars - fixedLen - (fixedTail.length ? 4 : 2));
-  const msgBlocks = buildMessageBlocks(recentMessages, budget);
-  const full = clean([...fixedHead, ...msgBlocks, ...fixedTail].join('\n\n'));
+function writeHandoffFile(manager,ws,context) {
+  const {planText,recentMessages=[],incremental=false,maxChars=MAX_HANDOFF_CHARS} = context;
+  const limit = Number.isFinite(maxChars) ? Math.max(0,Math.floor(maxChars)) : MAX_HANDOFF_CHARS;
+  const plan = clean(planText);
+  if (plan) manager.syncInternalFile(ws,'plan.md',plan);
+  const direct = ws.type === 'direct';
+  const prefix = direct && limit >= 64
+    ? (incremental ? '以下是自你上次发言以来的增量交接记录：\n\n' : '以下是当前会话交接记录：\n\n') : '';
+  const full = formatHandoff({...context,plan,recentMessages},limit-prefix.length);
   manager.syncInternalFile(ws,'handoff.md',full);
-  if (ws.type === 'direct') {
-    const prefix = incremental ? '以下是自你上次发言以来的增量交接记录：\n\n' : '以下是当前会话交接记录：\n\n';
-    return { relPath:'', summary: prefix + full };
-  }
+  if (direct) return {relPath:'',summary:prefix + full};
   const summary = incremental
     ? '请先读取 .duorun/handoff.md（增量交接记录），核对当前文件后继续。'
     : '请先读取 .duorun/handoff.md，核对当前文件后继续。';

@@ -96,7 +96,42 @@ test('writeHandoffFile marks incremental handoff and trims oldest messages under
     assert.match(written, /最新一条关键消息🚀完成/);
     assert.match(written, /更早的 2 条历史消息已省略以节省额度/);
     assert.doesNotMatch(written, /很早的第一条消息/);
+    assert.ok(written.length <= 240);
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('oversized plan, review, evidence and diff share one budget including the direct prefix', () => {
+  const files = {};
+  const wm = {syncInternalFile(_ws,name,data) { files[name] = data; }};
+  for (const type of ['direct','copy']) {
+    const result = writeHandoffFile(wm,{type},{
+      title:'实际需求',planText:'任务'.repeat(9000),reviewFeedback:'🔧'.repeat(2500),
+      evidenceText:'测试'.repeat(3000),diffSummary:'M a.js\n'.repeat(1000),
+      recentMessages:[{who:'user',text:'请保留最后一条消息🚀'}],incremental:true
+    });
+    const text = type === 'direct' ? result.summary : files['handoff.md'];
+    assert.ok(text.length <= 16000, String(text.length));
+    for (const phrase of ['增量交接记录','方案','工作区变动','审查与批注','测试证据','请保留最后一条消息🚀']) {
+      assert.ok(text.includes(phrase),phrase);
+    }
+    assert.equal(files['plan.md'],'任务'.repeat(9000));
+    assert.doesNotMatch(text, /[\uD800-\uDFFF]/u);
+  }
+});
+
+test('handoff redacts before trimming, counts omission hints and keeps whole Unicode characters', () => {
+  const wm = {syncInternalFile() {}};
+  for (const maxChars of [0,1,2,3,23,60,120,180,257]) {
+    const out = writeHandoffFile(wm,{type:'direct'},{
+      title:'超长消息',maxChars,recentMessages:[
+        {who:'user',text:'旧记录'.repeat(100)},
+        {who:'codex',text:'🚀'.repeat(200)+' token='+'X'.repeat(500)+'\n新消息🚀'}
+      ]
+    });
+    assert.ok(out.summary.length <= maxChars, String(maxChars));
+    assert.doesNotMatch(out.summary, /X{2}|[\uD800-\uDFFF]/u);
+    if (maxChars >= 23) assert.match(out.summary,/新消息🚀/);
   }
 });

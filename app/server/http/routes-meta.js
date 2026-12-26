@@ -8,7 +8,8 @@ async function routeMeta({key,req,res,reply,body,sessionManager:sm,providerRegis
     case 'GET /api/providers':
     case 'POST /api/providers/detect': {
       const force = req.method === 'POST';
-      const tools = await registry.probeAll(force);
+      const probes = await registry.probeAll(force);
+      const tools = Object.fromEntries(Object.entries(probes).map(([id,{bin,fingerprint,...info}])=>[id,info]));
       if (force) sm.notifyProviders();
       const apps = desktop.detectDesktopApps();
       const capabilities = Object.fromEntries(Object.entries(tools).map(([k,v])=>[k,v.capabilities]));

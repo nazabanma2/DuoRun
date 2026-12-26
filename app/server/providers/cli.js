@@ -55,11 +55,17 @@ function createCli(id, deps) {
     const command = await bin();
     return { bin: [...command], fingerprint: fileFingerprint(command) };
   }
-  let capabilities;
+  let capabilities, generation = 0;
   function seedCapabilities(caps) {
     if (caps && typeof caps === 'object' && !capabilities) capabilities = caps;
   }
   async function probe(opts = {}) {
+    const current = ++generation;
+    const result = await inspect(opts);
+    if (current === generation) capabilities = result.capabilities;
+    return result;
+  }
+  async function inspect(opts) {
     const force = typeof opts === 'boolean' ? opts : opts?.force === true;
     const cachedProbe = typeof opts === 'object' && opts ? opts.cachedProbe : null;
     const failed = { supportsReadOnly:false, supportsMcpConfig:false, supportsDev:false,
@@ -72,8 +78,7 @@ function createCli(id, deps) {
         const status = await queryWithBin(command, ['login', agy ? '--status' : 'status'])
           .then(x => parseAuth(id, true, x), e => parseAuth(id, false, e.message));
         const version = clean(cachedProbe.version || '').trim().slice(0, 80);
-        capabilities = cachedProbe.capabilities;
-        return { ok:true, version, ...status, text:version + ' · ' + status.authLabel, capabilities };
+        return { ok:true, version, ...status, text:version + ' · ' + status.authLabel, capabilities:cachedProbe.capabilities };
       }
       const tasks = [
         queryWithBin(command, ['--version']),
@@ -93,12 +98,11 @@ function createCli(id, deps) {
       if (!supportsReadOnly) reasons.push('无法保证只读沙箱');
       if (!supportsDev) reasons.push('缺少工作区沙箱');
       if (!supportsMcpConfig) reasons.push('无法保证关闭 MCP');
-      capabilities = { supportsReadOnly, supportsDev, supportsMcpConfig, reasons,
+      const capabilities = { supportsReadOnly, supportsDev, supportsMcpConfig, reasons,
         supportsNetworkToggle: !agy && /network_access/.test(help + sandbox), supportsResume: /\bresume\b/.test(help) };
       return { ok:true, version, ...status, text:version + ' · ' + status.authLabel, capabilities };
     } catch (e) {
-      capabilities = failed;
-      return { ok:false, version:'', auth:'none', authLabel:'', text:clean(e.message), capabilities };
+      return { ok:false, version:'', auth:'none', authLabel:'', text:clean(e.message), capabilities:failed };
     }
   }
   async function caps() {

@@ -25,7 +25,7 @@ test('unsupported restrictions are blocked, expansion warns and duplicate probes
   const agy = createMockProvider('agy');
   let calls = 0;
   agy.probe = async () => { calls++; return {ok:true, capabilities:{supportsReadOnly:false,
-    supportsMcpConfig:false, supportsNetworkToggle:false}}; };
+    supportsDev:true, supportsMcpConfig:false, supportsNetworkToggle:false}}; };
   const r = createProviderRegistry({providers:{agy, codex:createMockProvider('codex')}});
   await Promise.all([r.probeAll(), r.probeAll()]);
   assert.equal(calls, 1);

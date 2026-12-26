@@ -1,9 +1,9 @@
 'use strict';
 const { LIMITS } = require('../shared/constants');
 const { clean } = require('../shared/redact');
-const { mergeUsage } = require('../shared/usage');
-const { MODES, validateModelId, validateEffort } = require('../providers/permissions');
-const { writeHandoffFile, syncSessionAttachments, parseStructuredVerdict } = require('./handoff');
+const { MODES } = require('../providers/permissions');
+const { createTurnRunner, modelOptions } = require('./turn');
+const { parseStructuredVerdict } = require('./handoff');
 const { testEvidence } = require('./evidence');
 
 function message(text,optional=false) {
@@ -14,10 +14,11 @@ function message(text,optional=false) {
 function permissions(input) {
   return {allowMcp:input.allowMcp === true,allowInstall:input.allowInstall === true,attachmentIds:input.attachmentIds ?? []};
 }
-function modelOptions(input = {}) {
-  validateModelId(input.model);
-  validateEffort(input.effort);
-  return { model:input.model || '', effort:input.effort || '' };
+function settleRun(meta) {
+  meta.activeAgent = null;
+  meta.activeMode = null;
+  meta.status = meta.pendingGate ? 'waiting' : 'idle';
+  if (!meta.pendingGate) meta.relayState = null;
 }
 function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadcast=()=>{}}) {
   const {id,workspace:ws} = meta;
@@ -56,114 +57,15 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
         if (!stopped) throw e;
       } finally {
         controller = null;
-        meta.activeAgent = null;
-        meta.status = meta.pendingGate ? 'waiting' : 'idle';
+        settleRun(meta);
         save();
         event('session.updated',{status:meta.status,pendingGate:meta.pendingGate});
       }
     })();
   }
 
-  async function turn(agent,mode,prompt,input,roleHint) {
-    const provider = registry.get(agent);
-    const config = modelOptions(input.models?.[agent] || input);
-    const previous = meta.lastAgent;
-    meta.activeAgent = agent;
-    meta.activeMode = mode;
-    save();
-    const turnStartAt = Date.now();
-    let launchAt = 0, readyAt = 0, firstTokenAt = 0;
-    event('turn.started',{agent,mode,roleHint,previous});
-    transient('turn.stage',{agent,stage:'preparing',label:'检查环境'});
-    await (typeof registry.probeOne === 'function' ? registry.probeOne(agent) : registry.probeAll());
-    checkStopped();
-    const access = registry.permission(agent,{mode,...permissions(input)});
-    if (access.hardBlocked) throw Error(access.reason);
-    if (config.effort) {
-      await registry.listModels(agent);
-      if (!registry.supports(agent,config.model,config.effort)) throw Error('模型不支持所选思考程度');
-    }
-    const req = { agent,mode,prompt,roleHint,...config,workspaceType:ws.type,allowMcp:input.allowMcp === true,allowInstall:input.allowInstall === true,
-      threadId:meta.threads[agent],workDir:ws.workDir,env:wm.buildEnv(ws),
-      attachments:syncSessionAttachments(wm,ws,store,id,input.attachmentIds) };
-    const hasHistory = !!(previous || input.handoffFromLast || roleHint);
-    const excludeSeq = input.excludeSeq || 0;
-    async function buildHandoff(fullRebuild) {
-      const sinceSeq = (!fullRebuild && meta.threads[agent]) ? (meta.seenSeq?.[agent] || 0) : 0;
-      const recentMessages = store.readEvents(id, sinceSeq)
-        .filter(e => e.seq !== excludeSeq && ['user.message','turn.completed','relay.note'].includes(e.type))
-        .map(e => ({who:e.agent || 'user', text:e.text}));
-      const diff = await wm.getDiff(ws,{namesOnly:true});
-      const diffSummary = diff.files.map(f => f.status+' '+f.path).join('\n');
-      const incremental = sinceSeq > 0;
-      if (incremental && !recentMessages.length && !diffSummary && !meta.relayState?.planText &&
-          !meta.relayState?.reviewFeedback && !meta.relayState?.evidenceText) {
-        return { relPath:'', summary:'' };
-      }
-      return writeHandoffFile(wm,ws,{title:meta.title,recentMessages,diffSummary,...meta.relayState,incremental});
-    }
-    if (hasHistory) {
-      const caps = registry.getSnapshot()[agent]?.capabilities;
-      const canSkipHandoff = !!(previous === agent && !roleHint && !input.handoffFromLast &&
-        meta.threads[agent] && caps?.supportsResume !== false);
-      if (!canSkipHandoff) {
-        const handoff = await buildHandoff(false);
-        req.handoffFileRel = handoff.relPath;
-        req.handoffSummary = handoff.summary;
-      }
-      req.resolveFallbackHandoff = async () => {
-        const h = await buildHandoff(true);
-        return { handoffFileRel: h.relPath, handoffSummary: h.summary };
-      };
-    }
-    checkStopped();
-    const signal = controller.signal;
-    launchAt = Date.now();
-    transient('turn.stage',{agent,stage:'launching',label:'启动助手'});
-    const result = await provider.runTurn(req,ev=>{
-      if (signal.aborted) return;
-      if (ev.type === 'turn.ready') {
-        if (!readyAt) readyAt = Date.now();
-        if (!firstTokenAt) transient('turn.stage',{agent,stage:'waiting',label:'等待首字'});
-        return;
-      }
-      if (!firstTokenAt && ['text.delta','thinking.delta','tool.started','command.started'].includes(ev.type)) {
-        firstTokenAt = Date.now();
-      }
-      if (ev.type === 'thread.bound' && ev.threadId) {
-        meta.threads[agent] = clean(ev.threadId);
-        save();
-      }
-      event(ev.type,{...ev,agent});
-    },signal);
-    checkStopped();
-    result.text = clean(result.text);
-    if (!result.text.trim()) throw Error('未收到完整答复');
-    meta.threads[agent] = result.threadId ? clean(result.threadId) : null;
-    meta.lastAgent = agent;
-    if (mode === 'dev') {
-      const {summary} = await wm.getDiff(ws,{namesOnly:true});
-      event('diff.updated',{summary});
-    }
-    checkStopped();
-    const now = Date.now();
-    const timing = {
-      prepMs: Math.max(0, Math.round(launchAt - turnStartAt)),
-      launchMs: readyAt ? Math.max(0, Math.round(readyAt - launchAt)) : 0,
-      firstTokenMs: firstTokenAt ? Math.max(0, Math.round(firstTokenAt - turnStartAt)) : 0,
-      totalMs: Math.max(0, Math.round(now - turnStartAt)),
-    };
-    const completedEv = event('turn.completed',{agent,mode,roleHint,text:result.text,usage:result.usage,timing});
-    if (!meta.seenSeq || typeof meta.seenSeq !== 'object') meta.seenSeq = { agy:0, codex:0 };
-    meta.seenSeq[agent] = completedEv.seq;
-    if (roleHint && meta.relayState) {
-      meta.relayState.turnCount = (meta.relayState.turnCount || 0) + 1;
-      meta.relayState.usageTotals = mergeUsage(meta.relayState.usageTotals, result.usage);
-    }
-    save();
-
-    return result;
-  }
+  const runTurn = createTurnRunner({meta,store,registry,wm,event,transient,save});
+  const turn = (...args) => runTurn(controller.signal,...args);
 
   function sendDirectTurn(input) {
     busy();
@@ -267,4 +169,4 @@ function createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadca
   return {isRunning,getMeta:()=>meta,sendDirectTurn,startRelay,
     approvePlan:opts=>respond('plan',opts),resolveDecision:opts=>respond('decision',opts),cancel};
 }
-module.exports = { createSessionRuntime };
+module.exports = { createSessionRuntime, settleRun };

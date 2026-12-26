@@ -43,6 +43,35 @@ test('direct multi-turn preserves provider threadId, streams deltas, and support
   }
 });
 
+test('a provider without resume gets one full handoff and reuses it on fallback',async t=>{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(),'duorun-full-ho-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const store = createSessionStore(path.join(root,'sessions'));
+  const wm = createWorkspaceManager({workspacesDir:path.join(root,'ws')});
+  const id = '7'.repeat(32), workspace = await wm.provision({sessionId:id});
+  const meta = store.create({id,title:'no resume',workspace,threads:{},status:'idle'});
+  const writes = t.mock.method(wm,'syncInternalFile');
+  const agy = createMockProvider('agy',async req=>{
+    if (!req.threadId) return {text:'first answer'};
+    const fallback = await req.resolveFallbackHandoff();
+    assert.equal(fallback.handoffFileRel,req.handoffFileRel);
+    assert.equal(fallback.handoffSummary,req.handoffSummary);
+    return {text:'second answer'};
+  });
+  const probe = await agy.probe();
+  probe.capabilities.supportsResume = false;
+  agy.probe = async () => probe;
+  const registry = createProviderRegistry({providers:{agy,codex:createMockProvider('codex')}});
+  const rt = createSessionRuntime({meta,store,registry,workspaceManager:wm});
+  await rt.sendDirectTurn({text:'first request'});
+  await rt.sendDirectTurn({text:'current request'});
+  assert.equal(writes.mock.calls.filter(c=>c.arguments[1]==='handoff.md').length,1);
+  const full = fs.readFileSync(path.join(workspace.workDir,'.duorun','handoff.md'),'utf8');
+  assert.match(full,/first request/);
+  assert.match(full,/first answer/);
+  assert.doesNotMatch(full,/current request|增量交接记录/);
+});
+
 test('relay pauses for plan approval, supports role swap, and enters gentle awaiting_decision on ambiguous verdict', async () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'duorun-v2-relay-'));
   try {
@@ -112,6 +141,7 @@ test('approval survives restart, manual and exhausted verification wait, cancell
   await p;
   assert.equal(reviews,2);
   assert.equal(rt.getMeta().status,'idle');
+  assert.equal(boot().getMeta().relayState,null);
 });
 
 test('same-agent resume skips handoff, cross-agent handoff sends only incremental unseen turns without duplicating current prompt, and relay aggregates usage with default maxRounds=1', async (t) => {

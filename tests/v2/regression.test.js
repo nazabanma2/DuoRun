@@ -65,6 +65,34 @@ test('TESTED 和 PASS 不能替代测试，零用例、失败和中断不会放�
   ])assert.equal(testEvidence({commands:[cmd(command,0,tail)]}).passed,true,tail);
 });
 
+test('自动验收拒绝只列出配置、全跳过和被零退出码掩盖的失败摘要',()=>{
+  for (const c of ['pytest --fixtures','python -m pytest --markers','pytest --fixtures-per-test',
+    'pytest --setup-plan','npx jest --showConfig','npx playwright test --list']) {
+    assert.equal(isTestCommand(c),false,c);
+  }
+  const cases = [
+    ['node --test','ok 1 - empty # SKIP\n1..1\n# tests 1\n# pass 0\n# skipped 1'],
+    ['node --test','ok 1 - waiting # TODO\n# tests 1\n# pass 0\n# todo 1'],
+    ['pytest','================ 3 skipped in 0.02s ================'],
+    ['pytest','3 skipped, 1 warning in 0.04s'],
+    ['npm test','Tests: 3 skipped, 3 total'],
+    ['npm test','Tests  3 skipped (3)'],
+    ['dotnet test','Failed! - Failed: 1, Passed: 4, Skipped: 0, Total: 5'],
+    ['dotnet test','Passed! - Failed: 0, Passed: 0, Skipped: 4, Total: 4'],
+    ['pytest','1 passed, 1 error in 0.02s']
+  ];
+  for (const [command,tail] of cases) assert.equal(testEvidence({commands:[cmd(command,0,tail)]}).passed,false,tail);
+  for (const [command,tail] of [
+    ['pytest','2 passed, 3 skipped, 1 warning in 0.05s'],
+    ['pytest','2 skipped, 1 passed in 0.3s'],
+    ['node --test','ok 1 - foo # SKIP\nok 2 - bar\n# pass 1\n# skipped 1'],
+    ['npm test','Tests: 1 passed, 3 skipped, 4 total'],
+    ['dotnet test','Passed! - Failed: 0, Passed: 5, Skipped: 2, Total: 7'],
+    ['go test ./...','? example/a [no test files]\nok  example/b (cached)'],
+    ['node --test','✔ returns 1 failure for malformed data\nℹ pass 1\nℹ fail 0']
+  ]) assert.equal(testEvidence({commands:[cmd(command,0,tail)]}).passed,true,tail);
+});
+
 test('日志清理覆盖 JSON、命令行、请求头、网址、终端和多行密钥',()=>{
   const samples=[
     'password="FAKE_first FAKE_second"',"'client_secret': 'FAKE_secret'",

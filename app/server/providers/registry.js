@@ -3,206 +3,134 @@ const { createAgyProvider } = require('./agy-provider');
 const { createCodexProvider } = require('./codex-provider');
 const { createMockProvider } = require('./mock-provider');
 const { createProviderCache } = require('./cache');
+const { createRefreshSlot, waitForRefresh } = require('./refresh-slot');
 const { clean } = require('../shared/redact');
-const { resolveTool, fileFingerprint, primeStoreCodex, clearToolCache } = require('../shared/proc');
+const { primeStoreCodex, clearToolCache } = require('../shared/proc');
 
+const IDS = ['agy','codex'];
 const DISK_TTL_MS = 24 * 60 * 60 * 1000;
 const PROBE_TTL_MS = 300000;
 const QUOTA_TTL_MS = 180000;
 const MODELS_TTL_MS = 300000;
 
-function createProviderRegistry({ providers, offline = process.env.DUORUN_OFFLINE === '1', cacheFile = '', onProvidersUpdated = null } = {}) {
-  const ids = ['agy','codex'];
-  const engines = providers || (offline ?
-    { agy:createMockProvider('agy'), codex:createMockProvider('codex') } :
-    { agy:createAgyProvider(), codex:createCodexProvider() });
-  const disk = (!offline && cacheFile) ? createProviderCache(cacheFile) : null;
-  const pending = new Map(), cache = new Map(), snapshots = new Map();
-  const swrProbes = new Map(), swrModels = new Map(), bgTasks = new Map();
-  const probeEpochs = new Map(), modelEpochs = new Map();
+function hydrate(provider,saved) {
+  if (!saved?.fingerprint || provider?.syncFingerprint?.() !== saved.fingerprint) return {};
+  const now = Date.now();
+  const fresh = at => at > 0 && at <= now && now-at < DISK_TTL_MS;
+  const probe = saved.probe?.ok && fresh(saved.probeAt) ? saved.probe : undefined;
+  if (probe) provider.seedCapabilities?.(probe.capabilities);
+  return {probe,models:fresh(saved.models?.at) ? saved.models : undefined,fingerprint:saved.fingerprint};
+}
 
-  if (disk) {
-    const saved = disk.read();
-    if (!providers && Array.isArray(saved.codex?.bin) && saved.codex.bin[0]) {
-      primeStoreCodex(saved.codex.bin[0]);
-    }
-    const now = Date.now();
-    for (const id of ids) {
-      const entry = saved[id], provider = engines[id];
-      if (!entry?.fingerprint || !provider) continue;
-      const currentFp = typeof provider.syncFingerprint === 'function'
-        ? provider.syncFingerprint()
-        : (!providers ? fileFingerprint(resolveTool(id)) : '');
-      if (!currentFp || currentFp !== entry.fingerprint) continue;
-      if (entry.probe?.ok && entry.probeAt && now - entry.probeAt < DISK_TTL_MS) {
-        swrProbes.set(id, { probe: entry.probe, fingerprint: entry.fingerprint });
-        snapshots.set(id, entry.probe);
-        provider.seedCapabilities?.(entry.probe.capabilities);
+function resources(id,provider,saved,disk,onChange) {
+  const initial = hydrate(provider,saved);
+  async function persist(fields,current) {
+    if (!disk || !provider?.getBinMeta) return;
+    try {
+      const meta = await provider.getBinMeta();
+      if (current() && meta?.fingerprint) {
+        disk.writeProvider(id,{bin:meta.bin,fingerprint:meta.fingerprint,...fields});
       }
-      if (entry.models?.items?.length && entry.models.at && now - entry.models.at < DISK_TTL_MS) {
-        swrModels.set(id, { value: entry.models, fingerprint: entry.fingerprint });
-      }
-    }
+    } catch { /* Cache failures must not change the result of a live query. */ }
   }
+  const probe = createRefreshSlot({
+    initial:initial.probe,ttl:PROBE_TTL_MS,onChange,
+    async load(force,prior) {
+      const cachedProbe = prior && {...prior,fingerprint:initial.fingerprint};
+      try { return await provider.probe({force,cachedProbe}); }
+      catch (e) { return {ok:false,text:clean(e.message)}; }
+    },
+    save:(value,current)=>persist({probe:value?.ok ? value : null,probeAt:Date.now()},current)
+  });
+  const models = createRefreshSlot({
+    initial:initial.models,ttl:MODELS_TTL_MS,
+    async load(force) {
+      try { return await provider.listModels(force); }
+      catch (e) { return {items:[],at:Date.now(),error:clean(e.message)}; }
+    },
+    save:(value,current)=>persist({models:value?.items?.length ? value : null},current)
+  });
+  return {probe,models};
+}
+
+function createProviderRegistry({providers,offline=process.env.DUORUN_OFFLINE==='1',cacheFile='',onProvidersUpdated=null}={}) {
+  const engines = providers || (offline ?
+    {agy:createMockProvider('agy'),codex:createMockProvider('codex')} :
+    {agy:createAgyProvider(),codex:createCodexProvider()});
+  const disk = !offline && cacheFile ? createProviderCache(cacheFile) : null;
+  const saved = disk?.read() || {};
+  if (!providers && saved.codex?.bin?.[0]) primeStoreCodex(saved.codex.bin[0]);
+  const slots = Object.fromEntries(IDS.map(id=>[id,resources(id,engines[id],saved[id],disk,onProvidersUpdated)]));
 
   function get(id) {
-    if (!ids.includes(id) || !engines[id]) throw Error('未知助手');
+    if (!IDS.includes(id) || !engines[id]) throw Error('未知助手');
     return engines[id];
   }
-  function cached(key, ttl, refresh, load) {
-    if (pending.has(key)) return pending.get(key);
-    const entry = cache.get(key);
-    if (!refresh && entry && Date.now() - entry.at < ttl) return Promise.resolve(entry.value);
-    const p = Promise.resolve().then(load).then(value => {
-      cache.set(key, { value, at:Date.now() });
-      return value;
-    }).finally(() => pending.delete(key));
-    pending.set(key, p);
-    return p;
-  }
-  function both(method, refresh) {
-    return Promise.all(ids.map(async id => {
-      try { return [id, await get(id)[method](refresh)]; }
-      catch (e) { return [id,{ok:false, text:clean(e.message)}]; }
-    })).then(Object.fromEntries);
-  }
-  async function persist(id, fields) {
-    if (!disk) return;
-    const provider = engines[id];
-    const meta = typeof provider?.getBinMeta === 'function'
-      ? await provider.getBinMeta().catch(() => null)
-      : null;
-    if (!meta?.fingerprint) return;
-    disk.writeProvider(id, { bin: meta.bin, fingerprint: meta.fingerprint, ...fields });
-  }
-  async function runProbe(id, opts, myEpoch) {
-    const provider = get(id);
-    let value;
-    try { value = await provider.probe(opts); }
-    catch (e) { value = { ok:false, text:clean(e.message) }; }
-    if ((probeEpochs.get(id) || 0) !== myEpoch) return value;
-    cache.set('probe:' + id, { value, at: Date.now() });
-    snapshots.set(id, value);
-    if (value?.ok) await persist(id, { probe: value, probeAt: Date.now() });
-    return value;
-  }
-  function probeOne(id, force = false) {
+  function probeOne(id,force=false) {
     get(id);
-    const key = 'probe:' + id;
-    if (force) {
-      swrProbes.delete(id);
-      cache.delete(key);
-      if (!providers) clearToolCache();
-    }
-    if (pending.has(key)) return pending.get(key);
-    const entry = cache.get(key);
-    if (!force && entry && Date.now() - entry.at < PROBE_TTL_MS) return Promise.resolve(entry.value);
-    const swr = swrProbes.get(id);
-    if (!force && swr) {
-      swrProbes.delete(id);
-      cache.set(key, { value: swr.probe, at: Date.now() });
-      snapshots.set(id, swr.probe);
-      if (!bgTasks.has(key)) {
-        const myEpoch = probeEpochs.get(id) || 0;
-        const prevJson = JSON.stringify(swr.probe);
-        const bg = runProbe(id, { force: false, cachedProbe: { ...swr.probe, fingerprint: swr.fingerprint } }, myEpoch)
-          .then(fresh => {
-            if ((probeEpochs.get(id) || 0) === myEpoch && JSON.stringify(fresh) !== prevJson) {
-              onProvidersUpdated?.();
-            }
-          })
-          .catch(() => {})
-          .finally(() => bgTasks.delete(key));
-        bgTasks.set(key, bg);
-      }
-      return Promise.resolve(swr.probe);
-    }
-    const myEpoch = (probeEpochs.get(id) || 0) + 1;
-    probeEpochs.set(id, myEpoch);
-    const p = Promise.resolve().then(() => runProbe(id, { force }, myEpoch)).finally(() => pending.delete(key));
-    pending.set(key, p);
-    return p;
-  }
-  function probeAll(force = false) {
     if (force && !providers) clearToolCache();
-    return Promise.all(ids.map(async id => [id, await probeOne(id, force)])).then(Object.fromEntries);
+    return slots[id].probe.read({force});
   }
+  function both(fn) {
+    return Promise.all(IDS.map(async id=>[id,await fn(id)])).then(Object.fromEntries);
+  }
+  const probeAll = (force=false) => both(id=>probeOne(id,force));
+  const quota = createRefreshSlot({ttl:QUOTA_TTL_MS,load:force=>both(async id=>{
+    try { return await get(id).getQuota(force); }
+    catch (e) { return {ok:false,text:clean(e.message)}; }
+  })});
+  const getQuota = (force=false) => quota.read({force});
   function getSnapshot() {
     const out = {};
-    for (const id of ids) {
-      const value = snapshots.get(id) || cache.get('probe:' + id)?.value;
+    for (const id of IDS) {
+      const value = slots[id].probe.peek();
       if (value) out[id] = value;
     }
     return out;
   }
-  const getQuota = refresh => cached('quota', QUOTA_TTL_MS, refresh, () => both('getQuota',refresh));
-  function listModels(id, refresh = false) {
-    const provider = get(id);
-    const key = 'models:' + id;
-    if (refresh) {
-      swrModels.delete(id);
-      cache.delete(key);
-    }
-    if (pending.has(key)) return pending.get(key);
-    const entry = cache.get(key);
-    if (!refresh && entry && Date.now() - entry.at < MODELS_TTL_MS) return Promise.resolve(entry.value);
-    const swr = swrModels.get(id);
-    if (!refresh && swr) {
-      swrModels.delete(id);
-      cache.set(key, { value: swr.value, at: Date.now() });
-      if (!bgTasks.has(key)) {
-        const myEpoch = modelEpochs.get(id) || 0;
-        const bg = Promise.resolve().then(() => provider.listModels(false))
-          .then(async fresh => {
-            if ((modelEpochs.get(id) || 0) !== myEpoch) return;
-            if (fresh?.items?.length) {
-              cache.set(key, { value: fresh, at: Date.now() });
-              await persist(id, { models: fresh });
-            }
-          })
-          .catch(() => {})
-          .finally(() => bgTasks.delete(key));
-        bgTasks.set(key, bg);
-      }
-      return Promise.resolve(swr.value);
-    }
-    const myEpoch = (modelEpochs.get(id) || 0) + 1;
-    modelEpochs.set(id, myEpoch);
-    const p = Promise.resolve().then(async () => {
-      try {
-        const value = await provider.listModels(refresh);
-        if ((modelEpochs.get(id) || 0) === myEpoch) {
-          cache.set(key, { value, at: Date.now() });
-          if (value?.items?.length) await persist(id, { models: value });
-        }
-        return value;
-      } catch (e) {
-        const errVal = { items:[], at:Date.now(), error:clean(e.message) };
-        if ((modelEpochs.get(id) || 0) === myEpoch) cache.set(key, { value: errVal, at: Date.now() });
-        return errVal;
-      }
-    }).finally(() => pending.delete(key));
-    pending.set(key, p);
-    return p;
+  function listModels(id,force=false) {
+    get(id);
+    return slots[id].models.read({force});
   }
-  function supports(id, model, effort) {
-    const items = cache.get('models:'+id)?.value?.items || swrModels.get(id)?.value?.items || [];
-    const row = items.find(x => x.id === model);
+  function supports(id,model,effort) {
+    get(id);
+    const row = slots[id].models.peek()?.items?.find(x=>x.id === model);
     return !!(row && (!effort || row.family?.level === effort || row.efforts?.includes(effort)));
   }
-  function permission(id, req) {
-    const probe = getSnapshot()[id], caps = probe?.capabilities;
+  function permission(id,req) {
+    get(id);
+    const slot = slots[id].probe, probe = slot.peek(), caps = probe?.capabilities;
     let reason = '';
-    if (!probe?.ok || !caps) reason = probe?.text || '未确认助手权限能力';
-    else if (req.mode !== 'dev' && !caps.supportsReadOnly) reason = '无法保证只读权限';
-    else if (req.mode === 'dev' && caps.supportsDev === false) reason = '缺少开发沙箱';
-    else if (req.allowMcp !== true && !caps.supportsMcpConfig) reason = '无法保证关闭 MCP';
-    const warning = req.allowInstall && !caps?.supportsNetworkToggle ? '无法确认沙箱联网能力，安装仅通过提示词授权' : '';
-    return { hardBlocked:!!reason, reason, warning };
+    if (!slot.verified()) reason = '助手状态尚未复核，请稍后重试';
+    else if (probe?.ok !== true || !caps) reason = probe?.text || '未确认助手权限能力';
+    else if (probe.auth === 'no' || probe.auth === 'none') reason = '助手未登录，请登录后重新检测';
+    else if (req.mode !== 'dev' && caps.supportsReadOnly !== true) reason = '无法保证只读权限';
+    else if (req.mode === 'dev' && caps.supportsDev !== true) reason = '缺少开发沙箱';
+    else if (req.allowMcp !== true && caps.supportsMcpConfig !== true) reason = '无法保证关闭 MCP';
+    const warning = req.allowInstall && caps?.supportsNetworkToggle !== true ? '无法确认沙箱联网能力，安装仅通过提示词授权' : '';
+    return {hardBlocked:!!reason,reason,warning};
   }
-  function warmup() {
-    return probeAll(false).catch(() => {});
+  function checkTurn(id,req) {
+    const access = permission(id,req);
+    if (access.hardBlocked) throw Error(access.reason);
+    if (req.effort && (!slots[id].models.verified() || !supports(id,req.model,req.effort))) {
+      throw Error('模型不支持所选思考程度，请刷新模型后重试');
+    }
   }
-  return { get, probeOne, probeAll, getSnapshot, getQuota, listModels, supports, permission, warmup };
+  async function prepareTurn(id,req,signal) {
+    get(id);
+    signal?.throwIfAborted();
+    await waitForRefresh(slots[id].probe.read({verified:true}),signal);
+    signal?.throwIfAborted();
+    const access = permission(id,req);
+    if (access.hardBlocked) throw Error(access.reason);
+    if (req.effort) {
+      await waitForRefresh(slots[id].models.read({verified:true}),signal);
+      signal?.throwIfAborted();
+      checkTurn(id,req);
+    }
+  }
+  const warmup = () => probeAll().catch(()=>{});
+  return {get,probeOne,probeAll,getSnapshot,getQuota,listModels,supports,permission,prepareTurn,checkTurn,warmup};
 }
 module.exports = { createProviderRegistry };
