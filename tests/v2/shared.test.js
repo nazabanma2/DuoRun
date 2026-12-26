@@ -12,7 +12,7 @@ const { normalizeUsage, mergeUsage } = require('../../app/server/shared/usage');
 const { pathToFileURL } = require('node:url');
 
 test('constants expose v2 release version and exact spec limits', () => {
-  assert.equal(VERSION, '2.5.0');
+  assert.equal(VERSION, '2.5.1');
   assert.equal(LIMITS.MAX_MESSAGE_CHARS, 50000);
   assert.equal(LIMITS.MAX_JSON_BYTES, 2 * 1024 * 1024);
   assert.equal(LIMITS.MAX_ATTACHMENT_BYTES, 5 * 1024 * 1024);
@@ -57,6 +57,21 @@ test('runProcess streams lines, enforces abort signal, and handles stderr', asyn
   const p = runProcess([process.execPath], ['-e', 'setTimeout(()=>{},10000)'], { signal: ac.signal, timeoutMs: 10000 });
   setTimeout(() => ac.abort(), 80);
   await assert.rejects(p, /停止/);
+});
+
+test('server and browser normalize identical usage records across supported field names', async () => {
+  const ui = await import(pathToFileURL(path.resolve('app/ui/modules/usage.js')).href);
+  const samples = [
+    null,{},false,[],{total_tokens:0},{cachedInputTokens:4},
+    {inputTokens:0,outputTokens:0,totalTokens:0},
+    {input_tokens:14,output_tokens:5,input_tokens_details:{cached_tokens:4}},
+    {prompt_tokens:19,completion_tokens:7,prompt_tokens_details:{cached_tokens:5}},
+    {promptTokenCount:10,candidatesTokenCount:2,cachedContentTokenCount:5,totalTokenCount:13},
+    {inputTokens:-1,input_tokens:2.8,outputTokens:NaN,output_tokens:1.6,cache_read_input_tokens:2},
+    {input_tokens:Infinity,output_tokens:'0',cacheReadInputTokens:-5},
+    {inputTokens:2,input_tokens:10,outputTokens:1,total_tokens:9}
+  ];
+  for (const raw of samples) assert.deepEqual(ui.normalizeUsage(raw),normalizeUsage(raw));
 });
 
 test('usage normalization, merging, and UI formatting handle Codex/Gemini shapes and invalid inputs', async () => {

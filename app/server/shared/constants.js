@@ -2,7 +2,7 @@
 const path = require('node:path');
 const os = require('node:os');
 
-const VERSION = '2.5.0';
+const VERSION = '2.5.1';
 const WIN = process.platform === 'win32';
 const APP_ROOT = path.resolve(__dirname, '../../..');
 const DATA_ROOT = path.resolve(process.env.DUORUN_DATA_DIR || path.join(os.homedir(), '.duorun'));
