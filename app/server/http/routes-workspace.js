@@ -5,7 +5,8 @@ async function routeWorkspace({action,req,id,url,body,reply,desktop,workspaceMan
   if (action === 'browse' && !id && req.method === 'POST')
     return reply(workspaceManager.browseSource(body.source,body.relDir));
   if (action === 'diff' && req.method === 'GET')
-    return reply(await sm.getDiff(id,{file:url.searchParams.get('file') || undefined}));
+    return reply(await sm.getDiff(id,{file:url.searchParams.get('file') || undefined,
+      previewId:url.searchParams.get('previewId') || undefined}));
   if (req.method === 'POST') {
     if (action === 'apply' || action === 'rollback') {
       if (body.confirm !== true) throw Error('请核对差异并明确确认');

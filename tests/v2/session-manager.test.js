@@ -48,9 +48,23 @@ test('SessionManager runs two sessions truly in parallel, blocks deleting runnin
     // Simulate process crash leaving s2 status='running' on disk
     const crashed = store.readMeta(s2.id);
     crashed.status = 'running';
+    crashed.relayState = {planText:'interrupted',allowMcp:true,allowInstall:true};
+    crashed.activeMode = 'dev';
     store.saveMeta(crashed);
     const rebooted = createSessionManager({ store, registry: reg, workspaceManager: wm });
     assert.equal(rebooted.getSession(s2.id).meta.status, 'idle');
+    assert.equal(store.readMeta(s2.id).relayState,null);
+    assert.equal(store.readMeta(s2.id).activeMode,null);
+    const waiting = {...crashed,pendingGate:'plan'};
+    store.saveMeta(waiting);
+    const recovered = createSessionManager({store,registry:reg,workspaceManager:wm}).getSession(s2.id);
+    assert.equal(recovered.meta.status,'waiting');
+    assert.equal(recovered.meta.relayState.planText,'interrupted');
+    assert.equal(recovered.events.filter(e=>e.type==='turn.started').length,1);
+    store.saveMeta({...crashed,status:'idle',pendingGate:null});
+    const old = createSessionManager({store,registry:reg,workspaceManager:wm});
+    assert.equal(old.getSession(s2.id).meta.relayState,null);
+    assert.equal(store.readMeta(s2.id).relayState.planText,'interrupted');
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }

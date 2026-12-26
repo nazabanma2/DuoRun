@@ -113,16 +113,25 @@ test('end-to-end HTTP v2 lifecycle: create session, upload 5MB-capable attachmen
     // Check Diff, Apply, and Rollback
     const diff = await (await fetch(`${origin}/api/sessions/${sid}/diff`, { headers: { 'X-DuoRun': token } })).json();
     assert.equal(diff.files.length, 1);
+    assert.equal(diff.canUndo, false);
+    assert.equal(Object.hasOwn(diff, 'events'), false);
+    const diffUrl = origin + '/api/sessions/' + sid + '/diff';
+    const expired = await fetch(diffUrl + '?file=hello.js&previewId=expired', {headers:hdrs});
+    assert.equal(expired.status, 409);
+    const expanded = await (await fetch(diffUrl + '?file=hello.js&previewId=' + diff.previewId, {headers:hdrs})).json();
+    assert.equal(expanded.previewId, diff.previewId);
     assert.match(diff.files[0].patch, /\+module\.exports = 2;/);
 
     assert.equal((await fetch(origin+'/api/sessions/'+sid+'/apply',{method:'POST',headers:hdrs,body:'{}'})).status,400);
     assert.equal(fs.readFileSync(path.join(repo,'hello.js'),'utf8'),'module.exports = 1;\n');
     const applyRes = await (await fetch(`${origin}/api/sessions/${sid}/apply`, { method: 'POST', headers: hdrs, body: JSON.stringify({ files: ['hello.js'], confirm: true }) })).json();
     assert.equal(applyRes.applied.length, 1);
+    assert.equal((await (await fetch(diffUrl, {headers:hdrs})).json()).canUndo, true);
     assert.equal(fs.readFileSync(path.join(repo, 'hello.js'), 'utf8'), 'module.exports = 2;\n');
 
     const rbRes = await (await fetch(`${origin}/api/sessions/${sid}/rollback`, { method: 'POST', headers: hdrs, body: JSON.stringify({ confirm: true }) })).json();
     assert.equal(rbRes.ok, true);
+    assert.equal((await (await fetch(diffUrl, {headers:hdrs})).json()).canUndo, false);
     assert.equal(fs.readFileSync(path.join(repo, 'hello.js'), 'utf8'), 'module.exports = 1;\n');
   } finally {
     server.close();

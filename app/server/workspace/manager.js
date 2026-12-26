@@ -3,10 +3,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { WORKSPACES_DIR } = require('../shared/constants');
 const { safeDirectory, validateSource, resolveSubPath, ensureDirectory, shouldIgnore, tryRealpath, inside } = require('../shared/paths');
-const { randomUUID } = require('node:crypto');
-const { compareForApply, summarize, detectGitRepo, readGit, createWorktree, removeWorktree, getGitDiff, ensureExclude, changes, withRepoLock } = require('./git');
+const { createPreviewStore } = require('./preview');
+const { summarize, detectGitRepo, readGit, createWorktree, removeWorktree, getGitDiff, ensureExclude, changes, withRepoLock } = require('./git');
 const { createCopyWorkspace, removeCopyWorkspace, initLocalGitBaseline, manifestDiff } = require('./copy-store');
-const { applyChangesToSource, rollbackApply, listBackups, signature, atomicWrite } = require('./apply-engine');
+const { applyChangesToSource, rollbackApply, listBackups } = require('./apply-engine');
+const { atomicWrite } = require('../shared/atomic-file');
 const { buildInjectedEnv } = require('./env-bridge');
 
 function browseSource(source,relDir=''){
@@ -40,8 +41,34 @@ function browseSource(source,relDir=''){
 }
 
 
+async function copyDirtyFiles(ws,signal) {
+  for (const [name,status] of await changes(ws.repoRoot,ws.subPath)) {
+    signal?.throwIfAborted();
+    const dest = resolveSubPath(ws.workDir,name);
+    if (status === 'D') {
+      if (fs.existsSync(dest)) fs.unlinkSync(dest);
+      continue;
+    }
+    const file = resolveSubPath(ws.sourceDir,name);
+    if (!fs.statSync(file).isFile()) continue;
+    ensureDirectory(path.dirname(dest));
+    fs.copyFileSync(file,dest);
+  }
+}
+
+async function prepareCopy(ws,signal) {
+  ws.workDir = ensureDirectory(ws.wtRoot);
+  if (ws.type === 'empty') {
+    ws.hasGitBaseline = false;
+    ws.hashes = Object.create(null);
+    return;
+  }
+  ws.skipped = (await createCopyWorkspace(ws.sourceDir,ws.workDir,signal)).skipped;
+  Object.assign(ws,await initLocalGitBaseline(ws.workDir));
+}
+
 function createWorkspaceManager({ workspacesDir = WORKSPACES_DIR } = {}) {
-  const previews = new Map();
+  const previews = createPreviewStore();
   const key = ws => ws.repoRoot || ws.sourceDir || ws.workDir;
   function container(id) {
     if (!/^[a-z0-9_-]{1,100}$/i.test(id)) throw Error('会话标识无效');
@@ -71,53 +98,37 @@ function createWorkspaceManager({ workspacesDir = WORKSPACES_DIR } = {}) {
     if (workspaceMode === 'direct' && !src) throw Error('直连原目录模式需要选择本机项目文件夹');
     const dir = container(sessionId);
     if (src && (inside(src,dir) || inside(dir,src))) throw Error('工作区与源目录重叠');
-    if (workspaceMode === 'direct') {
-      fs.mkdirSync(dir);
-      fs.mkdirSync(path.join(dir,'internal'));
-      return { sessionId,type:'direct',sourceDir:src,repoRoot:'',subPath:'',
-        isDirty:false,bringDirty:false,branchName:'',createdAt:Date.now(),
-        wtRoot:src,workDir:src,hasGitBaseline:false };
-    }
-    const info = src ? await detectGitRepo(src) : {};
-    const type = info.isGit ? 'worktree' : src ? 'copy' : 'empty';
-    const ws = { sessionId,type,sourceDir:src,repoRoot:info.repoRoot || '',subPath:info.subPath || '',
-      isDirty:!!info.isDirty,bringDirty:!!bringDirty,branchName:'',createdAt:Date.now(),wtRoot:path.join(dir,'project') };
+    signal?.throwIfAborted();
+    const direct = workspaceMode === 'direct';
+    const info = src && !direct ? await detectGitRepo(src) : {};
+    const type = direct ? 'direct' : info.isGit ? 'worktree' : src ? 'copy' : 'empty';
+    const ws = {sessionId,type,sourceDir:src,repoRoot:info.repoRoot || '',subPath:info.subPath || '',
+      isDirty:!!info.isDirty,bringDirty:!direct && !!bringDirty,branchName:'',createdAt:Date.now(),
+      wtRoot:direct ? src : path.join(dir,'project')};
     fs.mkdirSync(dir);
     let linked = false;
     try {
+      if (direct) {
+        fs.mkdirSync(resolveSubPath(dir,'internal'));
+        return {...ws,workDir:src,hasGitBaseline:false};
+      }
       if (info.isGit) {
         ws.branchName = 'duorun/' + sessionId;
-        await withRepoLock(ws.repoRoot,() => createWorktree(ws.repoRoot,ws.branchName,ws.wtRoot));
-        linked = true;
-        ws.workDir = ws.subPath ? ensureDirectory(resolveSubPath(ws.wtRoot,ws.subPath)) : ws.wtRoot;
-        ws.hasGitBaseline = true;
-        if (bringDirty && ws.isDirty) {
-          for (const [name,status] of await changes(ws.repoRoot,ws.subPath)) {
-            const dest = resolveSubPath(ws.workDir,name);
-            if (status === 'D') {
-              if (fs.existsSync(dest)) fs.unlinkSync(dest);
-            } else {
-              const file = resolveSubPath(src,name);
-              if (!fs.statSync(file).isFile()) continue;
-              ensureDirectory(path.dirname(dest));
-              fs.copyFileSync(file,dest);
-            }
-          }
-        }
-        await ensureExclude(ws.workDir,['.duorun/']);
-      } else if (!src) {
-        ws.workDir = ensureDirectory(ws.wtRoot);
-        ws.hasGitBaseline = false;
-        ws.hashes = Object.create(null);
-      } else {
-        ws.workDir = ensureDirectory(ws.wtRoot);
-        ws.skipped = (await createCopyWorkspace(src,ws.workDir,signal)).skipped;
-        Object.assign(ws,await initLocalGitBaseline(ws.workDir));
-      }
+        await withRepoLock(ws.repoRoot,async () => {
+          signal?.throwIfAborted();
+          await createWorktree(ws.repoRoot,ws.branchName,ws.wtRoot);
+          linked = true;
+          ws.workDir = ws.subPath ? ensureDirectory(resolveSubPath(ws.wtRoot,ws.subPath)) : ws.wtRoot;
+          ws.hasGitBaseline = true;
+          if (ws.bringDirty && ws.isDirty) await copyDirtyFiles(ws,signal);
+          await ensureExclude(ws.workDir,['.duorun/']);
+        });
+      } else await prepareCopy(ws,signal);
+      signal?.throwIfAborted();
       if (ws.hasGitBaseline) ws.base = await readGit(ws.wtRoot,['rev-parse','HEAD']);
       return ws;
     } catch (e) {
-      if (linked) await removeWorktree(ws.repoRoot,ws.wtRoot,ws.branchName);
+      if (linked) await withRepoLock(ws.repoRoot,()=>removeWorktree(ws.repoRoot,ws.wtRoot,ws.branchName));
       await removeCopyWorkspace(dir,workspacesDir);
       throw e;
     }
@@ -126,58 +137,38 @@ function createWorkspaceManager({ workspacesDir = WORKSPACES_DIR } = {}) {
     validate(ws);
     if (ws.type === 'direct') return { ...summarize([]), direct:true };
     const preview = opts.preview && ws.sourceDir;
-    const diff = ws.hasGitBaseline ? await getGitDiff(ws.wtRoot,ws.subPath,{
-      ...opts,base:ws.base,namesOnly:!!(preview || opts.namesOnly)
-    }) : await manifestDiff(ws.workDir,ws.hashes,opts);
-    if (!preview) return diff;
-    const record = opts.file && previews.get(ws.sessionId) || {id:randomUUID(),items:new Map()};
-    const files = [];
-    for (const {path:name} of diff.files) {
-      const before = signature(ws.sourceDir,name), after = signature(ws.workDir,name);
-      record.items.delete(name);
-      if (before === after) continue;
-      const file = await compareForApply(ws,name,{before,after},opts);
-      if (signature(ws.sourceDir,name) !== before || signature(ws.workDir,name) !== after)
-        throw Error('比较时文件发生变化，请重新查看差异');
-      files.push(file);
-      if (!file.tooLarge || opts.file) record.items.set(name,{before,after});
-    }
-    previews.set(ws.sessionId,record);
-    return {...summarize(files),previewId:record.id};
+    const options = {...opts,base:ws.base,namesOnly:!!(preview || opts.namesOnly)};
+    const load = () => ws.hasGitBaseline ? getGitDiff(ws.wtRoot,ws.subPath,options)
+      : manifestDiff(ws.workDir,ws.hashes,options);
+    return preview ? previews.review(ws,opts,load) : load();
   }
   async function inspectDirty(ws) {
     const {summary} = await getDiff(ws);
     return {hasChanges:summary.total > 0,total:summary.total};
   }
-  async function apply(ws,{files,backupsRoot,requirePreview=false,previewId}) {
+  async function apply(ws,{files,backupsRoot,previewId}) {
     if (ws.type === 'direct') throw Error('直连原目录模式不支持回写或撤销');
     validate(ws);
     const result = await applyChangesToSource({ sourceDir:ws.sourceDir, workDir:ws.workDir, repoKey:key(ws), files, backupsRoot,
       async verify(items) {
         const diff = await getDiff(ws,{namesOnly:true});
         const allowed = new Set(diff.files.map(f => f.path));
-        for (const item of items) {
-          if (!allowed.has(item.path)) throw Error('文件不在变更清单中');
-          const record = previews.get(ws.sessionId);
-          if (previewId && previewId !== record?.id) throw Error('差异预览已过期，请重新核对');
-          const prev = record?.items.get(item.path);
-          if (requirePreview && (!prev || prev.before !== item.before || prev.after !== item.after))
-            throw Error('原项目或工作区已变化，请重新查看差异并确认');
-        }
+        if (items.some(item => !allowed.has(item.path))) throw Error('文件不在变更清单中');
+        previews.verify(ws.sessionId,previewId,items);
       }
     });
-    previews.delete(ws.sessionId);
+    previews.discard(ws.sessionId);
     return result;
   }
   async function rollback(ws,{backupsRoot,applyId}) {
     if (ws.type === 'direct') throw Error('直连原目录模式不支持回写或撤销');
     validate(ws);
     const result = await rollbackApply({sourceDir:ws.sourceDir,repoKey:key(ws),backupsRoot,applyId});
-    previews.delete(ws.sessionId);
+    previews.discard(ws.sessionId);
     return result;
   }
   async function cleanup(ws,{mode='keep'}={}) {
-    previews.delete(ws.sessionId);
+    previews.discard(ws.sessionId);
     if (ws.type === 'direct') {
       if (mode === 'delete') {
         const dir = validate(ws);

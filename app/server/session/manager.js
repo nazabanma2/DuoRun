@@ -2,7 +2,7 @@
 const { randomBytes } = require('node:crypto');
 const { EventEmitter } = require('node:events');
 const { clean } = require('../shared/redact');
-const { createSessionRuntime } = require('./runtime');
+const { createSessionRuntime, settleRun } = require('./runtime');
 const { syncSessionAttachments } = require('./handoff');
 
 function createSessionManager({store,registry,workspaceManager:wm,legacyReader}) {
@@ -30,10 +30,13 @@ function createSessionManager({store,registry,workspaceManager:wm,legacyReader})
   }
   function register(meta) {
     if (meta.status === 'running') {
-      meta.status = meta.pendingGate ? 'waiting':'idle';
-      meta.activeAgent = null;
+      settleRun(meta);
       store.saveMeta(meta);
       store.appendEvent(meta.id,{type:'warning',message:'上次运行中断，请核对工作区后继续'});
+    } else if (!meta.pendingGate && meta.relayState) {
+      // Older interrupted sessions may already be idle. Leave disk untouched
+      // until the next user action and never attach their stale relay state.
+      meta.relayState = null;
     }
     const rt = createSessionRuntime({meta,store,registry,workspaceManager:wm,onBroadcast:ev=>publish(meta,ev)});
     runtimes.set(meta.id,rt);
@@ -97,7 +100,7 @@ function createSessionManager({store,registry,workspaceManager:wm,legacyReader})
   }
   function change(id,kind,input) {
     return exclusive(id,async meta => {
-      const args = {backupsRoot:store.getBackupsDir(id),files:input.files,previewId:input.previewId,applyId:input.applyId,requirePreview:true};
+      const args = {backupsRoot:store.getBackupsDir(id),files:input.files,previewId:input.previewId,applyId:input.applyId};
       const result = await wm[kind](meta.workspace,args);
       publish(meta,store.appendEvent(id,{type:'workspace.'+kind,applyId:result.applyId,conflicts:result.conflicts,
         count:result.applied?.length ?? result.restored?.length}));
@@ -111,7 +114,13 @@ function createSessionManager({store,registry,workspaceManager:wm,legacyReader})
     resolveDecision:async(id,input)=>dispatch(id,'resolveDecision',input),
     cancelSession:id=>runtime(id).cancel(),
     workspace:id=>runtime(id).getMeta().workspace,
-    getDiff:(id,opts)=>wm.getDiff(runtime(id).getMeta().workspace,{...opts,preview:true}),
+    async getDiff(id,opts={}) {
+      const ws = runtime(id).getMeta().workspace;
+      const diff = await wm.getDiff(ws,{...opts,preview:true});
+      if (opts.file) return diff;
+      const canUndo = !!ws.sourceDir && !diff.direct && wm.listBackups(store.getBackupsDir(id)).some(b=>!b.rolledBack);
+      return {...diff,canUndo};
+    },
     apply:(id,input)=>change(id,'apply',input),rollback:(id,input)=>change(id,'rollback',input),
     notifyProviders:()=>bus.emit('global',{type:'providers.updated'}),
     subscribe,subscribeGlobal:fn=>subscribe('global',fn),

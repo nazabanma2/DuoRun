@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
 const { LIMITS } = require('../shared/constants');
+const { atomicWrite } = require('../shared/atomic-file');
 const { safeDirectory, resolveSubPath, ensureDirectory, inside, validateSource } = require('../shared/paths');
 const { ignored, withRepoLock } = require('./git');
 
@@ -17,16 +18,6 @@ function read(root, rel) {
   return fs.readFileSync(file);
 }
 function signature(root, name) { return hash(read(root,name)); }
-function atomicWrite(file, data) {
-  const parent = ensureDirectory(path.dirname(file));
-  const target = resolveSubPath(parent,path.basename(file));
-  if (data === null) return fs.unlinkSync(target);
-  const tmp = path.join(parent,'.duorun-' + randomUUID() + '.tmp');
-  const mode = fs.statSync(target,{throwIfNoEntry:false})?.mode;
-  fs.writeFileSync(tmp,data,{flag:'wx',mode:mode ?? 0o600});
-  try { fs.renameSync(tmp,target); }
-  finally { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); }
-}
 function validateName(name) {
   if (typeof name !== 'string' || name.includes('\\') || ignored(name)) throw Error('禁止回写此路径');
 }
@@ -70,6 +61,7 @@ function scope(sourceDir,subPath) {
   return subPath ? safeDirectory(resolveSubPath(source,subPath)) : source;
 }
 async function applyChangesToSource({ sourceDir, workDir, subPath, files, backupsRoot, repoKey, verify }) {
+  if (typeof verify !== 'function') throw Error('回写前必须校验差异预览');
   return withRepoLock(repoKey || sourceDir, async () => {
     const source = scope(sourceDir,subPath), work = safeDirectory(workDir);
     if (inside(source,work) || inside(work,source) || inside(source,backupsRoot)) throw Error('工作区路径重叠');
@@ -87,15 +79,19 @@ async function applyChangesToSource({ sourceDir, workDir, subPath, files, backup
       const op = before === null ? 'A' : after === null ? 'D' : 'M';
       return { path:name, op, before, after };
     });
-    if (verify) await verify(edits.map(e => ({path:e.path, before:hash(e.before), after:hash(e.after)})));
+    const hashes = edits.map(e => ({path:e.path,before:hash(e.before),after:hash(e.after)}));
+    await verify(hashes);
+    for (const item of hashes) {
+      if (signature(work,item.path) !== item.after) throw Error('工作区已变化，请重新核对差异');
+    }
     const createdAt = Date.now(), applyId = createdAt + '-' + randomUUID();
     const backupDir = resolveSubPath(ensureDirectory(backupsRoot),applyId);
     fs.mkdirSync(backupDir);
     const manifest = { applyId, createdAt, source, rolledBack:false, state:'prepared', files:[] };
-    for (const e of edits) {
+    for (const [i,e] of edits.entries()) {
       if (e.before !== null) atomicWrite(resolveSubPath(backupDir,'files/'+e.path),e.before);
       manifest.files.push({ path:e.path, op:e.op, existed:e.before !== null,
-        beforeHash:hash(e.before), afterHash:hash(e.after) });
+        beforeHash:hashes[i].before, afterHash:hashes[i].after });
     }
     const save = () => atomicWrite(path.join(backupDir,'manifest.json'),JSON.stringify(manifest));
     save();
@@ -125,4 +121,4 @@ async function rollbackApply({ sourceDir, subPath, backupsRoot, applyId, repoKey
     return { ok:true, applyId:m.applyId, restored, removed };
   });
 }
-module.exports = { applyChangesToSource, rollbackApply, listBackups, signature, atomicWrite };
+module.exports = { applyChangesToSource, rollbackApply, listBackups, signature };

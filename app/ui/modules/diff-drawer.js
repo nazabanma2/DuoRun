@@ -80,7 +80,7 @@ export function mountDiffDrawer({ root, store, api, notice }) {
     el.append(add, del);
   }
 
-  function row(id, f) {
+  function row(id, f, previewId, version) {
     const container = document.createElement('section'), input = document.createElement('input');
     const detail = document.createElement('details'), summary = document.createElement('summary');
     const badge = document.createElement('span');
@@ -101,15 +101,22 @@ export function mountDiffDrawer({ root, store, api, notice }) {
       try {
         if (f.tooLarge) {
           stats.textContent = '读取中…';
-          const diff = await api.get('/api/sessions/' + id + '/diff?file=' + encodeURIComponent(f.path));
+          const params = new URLSearchParams({ file: f.path });
+          if (previewId) params.set('previewId', previewId);
+          const diff = await api.get('/api/sessions/' + id + '/diff?' + params);
+          if (version !== epoch || id !== active()) return;
+          if (previewId !== diff.previewId || f.path !== diff.files[0]?.path) throw Error('文件已变化，请刷新差异');
           f = diff.files[0];
-          if (!f) throw Error('文件已变化，请刷新差异');
           renderStats(stats, f);
         }
         detail.append(lineView(f));
         input.disabled = false;
         sync();
-      } catch (e) { notice(e.message); }
+      } catch (e) {
+        if (version !== epoch || id !== active()) return;
+        stats.textContent = '重新展开';
+        notice(e.message);
+      }
     };
     container.append(input, detail);
     return container;
@@ -122,31 +129,31 @@ export function mountDiffDrawer({ root, store, api, notice }) {
     canUndo = false;
     sync();
     if (!id) { root.hidden = true; syncScrim(); return; }
+    if (!store.getState().detail) { files.textContent = '正在读取会话…'; return; }
     $('diff-refresh')?.classList.add('is-spinning');
     files.textContent = '正在比较文件…';
     try {
-      const base = '/api/sessions/' + id;
-      const [diff, detail] = await Promise.all([api.get(base + '/diff'), api.get(base)]);
+      const diff = await api.get('/api/sessions/' + id + '/diff');
       if (active() !== id || version !== epoch) return;
-      if (detail.meta.workspace.type === 'direct') {
-        store.setDiff(id, diff);
+      const workspace = store.getState().activeMeta?.workspace;
+      store.setDiff(id, diff);
+      if (diff.direct) {
         $('diff-count').textContent = '';
         const empty = document.createElement('div');
         empty.className = 'diff-empty';
         empty.textContent = '直连原目录模式：助手改动已直接写入原文件夹，无需回写。';
         files.replaceChildren(empty);
-        $('diff-note').textContent = '原目录：' + detail.meta.workspace.sourceDir;
+        $('diff-note').textContent = '原目录：' + (workspace?.sourceDir || '');
         sync();
         return;
       }
-      store.setDiff(id, diff);
-      canUndo = detail.backups.some(b => !b.rolledBack);
+      canUndo = diff.canUndo;
       const countEl = $('diff-count');
       const nextCount = diff.summary.total ? String(diff.summary.total) : '';
       const countChanged = countEl.textContent !== nextCount;
       countEl.textContent = nextCount;
       if (countChanged && nextCount) pulseBadge(countEl);
-      files.replaceChildren(...diff.files.map(f => row(id, f)));
+      files.replaceChildren(...diff.files.map(f => row(id, f, diff.previewId, version)));
       if (diff.files.length) animateStaggerIn(files.children, { y: 6, scale: 0.99, step: 0.02, maxItems: 10, preset: 'card' });
       if (!diff.files.length) {
         const empty = document.createElement('div');
@@ -154,12 +161,12 @@ export function mountDiffDrawer({ root, store, api, notice }) {
         empty.textContent = '工作区暂无文件变更';
         files.replaceChildren(empty);
       }
-      $('diff-note').textContent = detail.meta.workspace.sourceDir ?
+      $('diff-note').textContent = workspace?.sourceDir ?
         '回写前自动备份。仅更新文件，不提交 Git。' : '空白工作区没有回写目标，可打开文件夹查看成果。';
     } catch (e) {
       if (version === epoch) files.textContent = e.message;
     } finally {
-      $('diff-refresh')?.classList.remove('is-spinning');
+      if (version === epoch) $('diff-refresh')?.classList.remove('is-spinning');
     }
     sync();
   }
@@ -209,7 +216,17 @@ export function mountDiffDrawer({ root, store, api, notice }) {
   window.addEventListener('resize', syncScrim, { passive: true });
   store.subscribe((s, type, id) => {
     if (root.hidden) return;
-    if (type === 'select' || (id === active() && type === 'diff.updated')) refresh();
+    if (type === 'select') {
+      ++epoch;
+      selected.clear();
+      canUndo = false;
+      $('diff-note').textContent = '';
+      $('diff-count').textContent = '';
+      $('diff-refresh')?.classList.remove('is-spinning');
+      files.textContent = '正在读取会话…';
+      sync();
+    }
+    if (id === active() && (type === 'detail' || type === 'diff.updated')) refresh();
     if (type === 'session.updated') sync();
   });
 }

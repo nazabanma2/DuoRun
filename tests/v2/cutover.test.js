@@ -32,19 +32,36 @@ test('entry, documentation, workflow and version metadata agree on one v2 releas
   assert.ok(changelog.includes('## [2.0.0] - ') && changelog.includes('回写'));
 });
 
-test('module dependencies stay within the design layers',()=>{
-  const allowed={shared:[],platform:['shared'],providers:['shared'],workspace:['shared'],
-    session:['shared','providers','workspace'],http:['shared','providers','workspace','session','platform']};
-  for (const [layer,deps] of Object.entries(allowed)) {
-    const folder='app/server/'+layer;
-    for (const name of fs.readdirSync(path.join(APP_ROOT,folder))) {
-      const code=read(folder+'/'+name);
-      for (const [,ref] of code.matchAll(/require\(['"]([^'"]+)['"]\)/g)) {
-        if (ref.startsWith('node:') || ref.startsWith('./')) continue;
-        assert.ok(deps.includes(ref.split('/')[1]),name+' -> '+ref);
-      }
+test('server dependencies resolve, stay within the design layers and have no cycles',()=>{
+  const base = path.join(APP_ROOT,'app','server');
+  const allowed = {shared:[],platform:['shared'],providers:['shared'],workspace:['shared'],
+    session:['shared','providers'],http:['shared','providers','workspace','session','platform']};
+  const checked = new Set();
+  function visit(name,stack=[]) {
+    if (checked.has(name)) return;
+    assert.ok(!stack.includes(name),'cycle: '+[...stack,name].join(' -> '));
+    const file = path.join(base,name), layer = name.split(path.sep)[0];
+    const code = fs.readFileSync(file,'utf8');
+    for (const [,ref] of code.matchAll(/\brequire\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+      if (ref.startsWith('node:')) continue;
+      assert.ok(ref.startsWith('.'),name+' -> '+ref);
+      const target = require.resolve(path.resolve(path.dirname(file),ref));
+      const relative = path.relative(base,target), other = relative.split(path.sep)[0];
+      assert.ok(other !== '..' && !path.isAbsolute(relative),name+' -> '+ref);
+      if (allowed[layer]) assert.ok(layer===other || allowed[layer].includes(other),name+' -> '+ref);
+      visit(relative,[...stack,name]);
+    }
+    checked.add(name);
+  }
+  visit('server.js');
+  for (const layer of Object.keys(allowed)) {
+    for (const file of fs.readdirSync(path.join(base,layer))) {
+      if (file.endsWith('.js')) visit(path.join(layer,file));
     }
   }
+});
+
+test('UI modules do not assign HTML strings to innerHTML',()=>{
   for (const name of fs.readdirSync(path.join(APP_ROOT,'app/ui/modules'))) {
     if (name.endsWith('.js')) assert.doesNotMatch(read('app/ui/modules/'+name),/\.innerHTML\s*=/);
   }
